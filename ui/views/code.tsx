@@ -56,7 +56,7 @@ export function SnippetView({ props }: ViewProps) {
     }
     let live = true;
     rpc.call("load_file", { threadId, path, raw: true }).then(
-      (r) => live && setState(r.ok ? { status: "ok", text: String(r.value) } : { status: "error", error: r.error }),
+      (r) => live && setState(r.ok ? { status: "ok", text: "value" in r ? String(r.value) : "" } : { status: "error", error: r.error }),
       (e: unknown) => live && setState({ status: "error", error: e instanceof Error ? e.message : String(e) }),
     );
     return () => {

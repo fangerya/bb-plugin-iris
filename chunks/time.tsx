@@ -46,7 +46,8 @@ export function TimeZonesView({ props, node }: ViewProps) {
   const model = useMemo(() => (pending ? null : normalizeZones(props.zones, props.hours)), [zonesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = model?.rows ?? [];
   const ref = rows[0]?.tz ?? "UTC";
-  const now = useNow(60_000);
+  const [box, width] = useWidth<HTMLDivElement>();
+  const now = useNow(60_000, box);
   const date = typeof props.date === "string" && parseDay(props.date) ? props.date : nextWeekday(todayIn(ref, now));
   const dayStart = useMemo(() => zonedInstant(date, 0, ref), [date, ref]);
   const duration = Math.max(15, Math.min(12 * 60, num(props.duration) ?? 60));
@@ -57,7 +58,6 @@ export function TimeZonesView({ props, node }: ViewProps) {
   const initial = given != null ? Math.round((zonedInstant(date, given * 60, ref) - dayStart) / 60000) : best;
   const [saved, setSaved] = useMemory<number>(node, "slot", [props.zones, props.date ?? "", props.at, duration]);
   const start = clampSlot(saved ?? initial, duration);
-  const [box, width] = useWidth<HTMLDivElement>();
   const narrow = width > 0 && width < 560;
   const slotMs = dayStart + start * 60000;
 

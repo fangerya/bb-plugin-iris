@@ -1,7 +1,7 @@
 // Small pieces the "tools" chunk views share: saved per-component memory,
 // container width, buttons and a compact error line.
 
-import { Glyph, cn, useEnv } from "@iris/ui";
+import { Glyph, cn, useEnv, useNow as useSharedNow } from "@iris/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ElementNode } from "../core/ast";
 
@@ -45,14 +45,9 @@ export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number]
   return [ref, w];
 }
 
-/** Re-renders every `ms` while mounted. */
-export function useNow(ms: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
+/** The time, re-read every `ms` while the window shows (and `ref`, when given, is on screen); a hidden tab costs nothing. */
+export function useNow(ms: number, ref?: RefObject<Element | null>): number {
+  return useSharedNow(ms, { ref });
 }
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--iris-accent)]";

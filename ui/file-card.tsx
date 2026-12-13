@@ -45,7 +45,7 @@ export function sharedFileRead(rpc: Pick<Rpc, "call">, threadId: string, file: s
   entry.read = rpc
     .call("load_file", { threadId, path: file, raw: true })
     .then(
-      (r): FileRead => (r.ok ? { ok: true, value: r.value } : { ok: false, error: r.error }),
+      (r): FileRead => (r.ok ? ("value" in r ? { ok: true, value: r.value } : { ok: false, error: "no content" }) : { ok: false, error: r.error }),
       (e: unknown): FileRead => ({ ok: false, error: e instanceof Error ? e.message : String(e) }),
     )
     .finally(() => {

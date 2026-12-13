@@ -123,4 +123,22 @@ describe("pin alerts", () => {
     expect(await pins.alertRound()).toBe(0);
     expect(await pins.allPins()).toEqual([]);
   });
+
+  it("lists the home page's pins without reading archived threads' rows", async () => {
+    const { fake, pins } = setup();
+    for (let k = 0; k < 30; k++) {
+      const id = `thr_old${k}`;
+      fake.threads.set(id, { id, projectId: "prj_1", archivedAt: 5 });
+      fake.kv.set(pinsKey(id), { pins: [{ id: "p", title: "Old", source: card("Old"), by: "agent", at: 1 }] });
+    }
+    fake.threads.set("thr_live", { id: "thr_live", projectId: "prj_1" });
+    fake.kv.set(pinsKey("thr_live"), { pins: [{ id: "p", title: "Live", source: card("Live"), by: "agent", at: 2 }] });
+    const reads: string[] = [];
+    const get = fake.kv.get.bind(fake.kv);
+    fake.kv.get = (k: string) => (reads.push(k), get(k));
+    const all = await pins.allPins();
+    expect(all.map((t) => t.threadId)).toEqual(["thr_live"]);
+    expect(reads.some((k) => k.includes("thr_live"))).toBe(true);
+    expect(reads.filter((k) => k.includes("thr_old"))).toEqual([]);
+  });
 });

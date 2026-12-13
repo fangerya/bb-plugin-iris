@@ -38,7 +38,7 @@ export function registerRpc(
   const { files, state, project, bbData, web } = deps;
   type Handlers = Parameters<typeof bb.rpc.register<typeof rpcContract>>[1];
   const handlers: Handlers = {
-      load_file: ({ threadId, path: p, raw, tail }, ctx) => files.loadFile(threadId, p, raw === true, tail === true, ctx?.experimental_signal),
+      load_file: ({ threadId, path: p, raw, tail, since }, ctx) => files.loadFileSince(threadId, p, raw === true, tail === true, ctx?.experimental_signal, since),
       bb_data: ({ threadId, spec }) => bbData.read(threadId, spec),
       load_image: ({ threadId, path: p }) => files.loadImage(threadId, p),
       load_model: ({ threadId, path: p }) => files.loadModel(threadId, p),

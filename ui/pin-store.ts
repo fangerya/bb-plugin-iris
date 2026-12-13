@@ -4,6 +4,7 @@
 import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { LruMap } from "../core/lru";
 import { cardTitle, pinId, type Pin, type PinnedThread } from "../core/pins";
 import type { PinsContract } from "../shared/pins-rpc";
 
@@ -12,7 +13,8 @@ export type { Pin, PinnedThread };
 type Rpc = ReturnType<typeof useRpc<PinsContract>>;
 // One read per thread however many cards and panes ask, and every subscriber hears a change.
 const FRESH_MS = 30_000;
-const cache = new Map<string, { at: number; pins: Promise<Pin[]> }>();
+// Bounded: a long session visits many threads, and a thread's pins carry whole card sources.
+const cache = new LruMap<string, { at: number; pins: Promise<Pin[]> }>(50);
 
 function read(rpc: Rpc, threadId: string, fresh = false): Promise<Pin[]> {
   const hit = cache.get(threadId);
@@ -93,6 +95,16 @@ if (typeof window !== "undefined") {
   });
 }
 
+/** Reads the thread's pins again after a change and tells every card; a failed read waits for the next signal. */
+async function refresh(rpc: Rpc, threadId: string): Promise<void> {
+  cache.delete(threadId);
+  try {
+    announce(threadId, await read(rpc, threadId, true));
+  } catch {
+    // The change itself went through; the server's "iris-pins" signal brings the list.
+  }
+}
+
 /** The person pins a card from its toolbar: its id comes from its title and source, so the same card toggles. */
 export const personPinId = (source: string) => pinId(cardTitle(source, ""), source);
 
@@ -102,8 +114,7 @@ export async function pinFromCard(rpc: Rpc, threadId: string, source: string) {
     toast.error(r.error.split("\n")[0] || "Couldn't pin this card");
     return;
   }
-  cache.delete(threadId);
-  announce(threadId, await read(rpc, threadId, true));
+  await refresh(rpc, threadId);
   toast.success("Pinned beside the conversation");
 }
 
@@ -113,8 +124,7 @@ export async function unpin(rpc: Rpc, threadId: string, id: string) {
     toast.error("Couldn't unpin this card");
     return;
   }
-  cache.delete(threadId);
-  announce(threadId, await read(rpc, threadId, true));
+  await refresh(rpc, threadId);
   toast.success("Unpinned");
 }
 
@@ -125,8 +135,7 @@ export async function ackAlert(rpc: Rpc, threadId: string, id?: string) {
     toast.error("Couldn't dismiss the alert");
     return;
   }
-  cache.delete(threadId);
-  announce(threadId, await read(rpc, threadId, true));
+  await refresh(rpc, threadId);
 }
 
 /** The thread's pins, kept current: undefined while the first read runs. */

@@ -11,9 +11,15 @@ const threadId = z.string().min(1).max(64);
 export const rpcContract = defineRpcContract({
   /** Reads a workspace or thread-storage file for load() and Snippet, parsed by extension unless raw; tail gives the end of a growing log as {text, size, truncated}. */
   load_file: {
-    input: z.object({ threadId, path: z.string().min(1).max(2000), raw: z.boolean().optional(), tail: z.boolean().optional() }),
+    // since: the fingerprint of the copy the card already has; an unchanged file then answers
+    // { ok, unchanged } without parsing or sending the content again.
+    input: z.object({ threadId, path: z.string().min(1).max(2000), raw: z.boolean().optional(), tail: z.boolean().optional(), since: z.string().max(128).optional() }),
     // fingerprint: the file's content hash, so a live card can tell an unchanged re-read without comparing values.
-    output: z.union([z.object({ ok: z.literal(true), value: json, fingerprint: z.string().max(128).optional() }), z.object({ ok: z.literal(false), error: z.string() })]),
+    output: z.union([
+      z.object({ ok: z.literal(true), value: json, fingerprint: z.string().max(128).optional() }),
+      z.object({ ok: z.literal(true), unchanged: z.literal(true), fingerprint: z.string().max(128) }),
+      z.object({ ok: z.literal(false), error: z.string() }),
+    ]),
   },
   /** An image from the workspace or thread storage as a data URL. */
   load_image: {

@@ -8,7 +8,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AppFrame } from "./ui/app-frame";
 import { IrisBlock } from "./ui/block";
 import { GalleryPage } from "./ui/gallery";
-import { FileCardDirective } from "./ui/file-card";
+import { FileCardDirective, shortHash } from "./ui/file-card";
 import { PinnedCardSection, PinnedChip, PinnedChipCardPart, PinnedChipDetails, PinnedHome, PinnedInfoSection, usePinnedChipVisible } from "./ui/pins";
 import { Glyph } from "./ui/views/kit";
 import { PinAlertOverlay } from "./ui/pin-alerts";
@@ -100,8 +100,9 @@ function AskPicker({ interaction, submit, cancel }: PluginPendingInteractionProp
 function CardTab({ threadId, params }: { threadId: string; params: unknown }) {
   const p = (params ?? {}) as { source?: string; language?: string };
   if (!p.source) return <div className="p-6 text-sm text-muted-foreground">This card is no longer available.</div>;
+  // Keyed by the card: opening another card in the panel starts it fresh, with none of the last one's state.
   return (
-    <div className="h-full overflow-y-auto p-4">
+    <div key={shortHash(`${p.language ?? ""}\n${p.source}`)} className="h-full overflow-y-auto p-4">
       {p.language?.endsWith("-app") || p.language?.endsWith("-react") ? <AppFrame source={p.source} streaming={false} threadId={threadId} stateKey={null} kind={p.language.endsWith("-react") ? "react" : "html"} /> : <IrisBlock source={p.source} streaming={false} threadId={threadId} mode="panel" stateKey={null} bare />}
     </div>
   );

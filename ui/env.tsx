@@ -6,6 +6,7 @@ import { experimental_copyToClipboard, useBbNavigate, useComposers, useRpc } fro
 import { toast } from "sonner";
 import type { ActionValue } from "../core/evaluate";
 import { IrisError } from "../core/evaluate";
+import { LruMap } from "../core/lru";
 import type { CardRuntime } from "../core/program";
 import type { RpcContract } from "../shared/rpc";
 import type { Palette } from "./palette";
@@ -45,7 +46,7 @@ export interface ThreadFiles {
   storagePath: string | null;
 }
 
-const threadInfoCache = new Map<string, Promise<ThreadFiles>>();
+const threadInfoCache = new LruMap<string, Promise<ThreadFiles>>(200);
 
 /** Builds the action runner for one card. */
 export function useActions(opts: {

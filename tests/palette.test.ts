@@ -100,3 +100,12 @@ describe("sequential ramp", () => {
     expect(P.sequentialRamp(p, 20)).toHaveLength(9);
   });
 });
+
+describe("rgb", () => {
+  it("reads hex colors without a canvas", async () => {
+    const { rgb } = await import("../ui/palette");
+    expect(rgb("#fff")).toEqual([255, 255, 255]);
+    expect(rgb(" #1A2b3c ")).toEqual([26, 43, 60]);
+    expect(rgb("")).toBeNull();
+  });
+});

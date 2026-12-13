@@ -38,6 +38,8 @@ function PinnedCard({ threadId, pin }: { threadId: string; pin: Pin }) {
     void copyCardImage(root, pin.title).finally(() => setDrawing(false));
   };
   const attention = needsAttention(pin);
+  // The card's saved inputs; a card replaced under the same pin gets a new key and starts fresh.
+  const stateKey = `pinned:${threadId}:${pin.id}:${pin.file ? "file" : shortHash(source ?? "")}`;
   return (
     <section ref={box} {...CHROME} className="iris-pinned min-w-0" aria-label={`Pinned: ${pin.title}`} data-attention={attention ? "" : undefined}>
       {attention ? <AlertBar threadId={threadId} pin={pin} /> : null}
@@ -58,7 +60,7 @@ function PinnedCard({ threadId, pin }: { threadId: string; pin: Pin }) {
         </button>
       </div>
       {source ? (
-        <IrisBlock source={source} streaming={false} threadId={threadId} mode="panel" stateKey={`pinned:${threadId}:${pin.id}:${pin.file ? "file" : shortHash(source)}`} bare />
+        <IrisBlock key={stateKey} source={source} streaming={false} threadId={threadId} mode="panel" stateKey={stateKey} bare />
       ) : (
         <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{error ? `Couldn't read ${pin.file}: ${error}` : "Loading the pinned card"}</div>
       )}

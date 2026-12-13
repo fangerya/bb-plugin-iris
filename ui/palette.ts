@@ -32,9 +32,28 @@ export interface Palette {
 type RGB = [number, number, number];
 
 let canvas: HTMLCanvasElement | null = null;
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+/** Colors already read: a heatmap asks for the same few ramp steps once per cell. */
+const rgbCache = new Map<string, RGB | null>();
+const RGB_CACHE_SIZE = 512;
+
 /** Any CSS color (hex, rgb, hsl, oklch, color-mix) to 0-255 sRGB, via a 1px canvas. */
 export function rgb(color: string): RGB | null {
   if (!color) return null;
+  const hex = HEX.exec(color.trim());
+  if (hex) {
+    const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  // The canvas resolves no var(), so a color string always reads the same: safe to keep.
+  if (rgbCache.has(color)) return rgbCache.get(color) ?? null;
+  const read = readColor(color);
+  if (rgbCache.size >= RGB_CACHE_SIZE) rgbCache.delete(rgbCache.keys().next().value as string);
+  rgbCache.set(color, read);
+  return read;
+}
+
+function readColor(color: string): RGB | null {
   try {
     canvas ??= document.createElement("canvas");
     canvas.width = canvas.height = 1;

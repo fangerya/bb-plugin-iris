@@ -2,12 +2,13 @@
 // workspace, its thread storage, or the thread storage of another thread in the same project (a
 // parent showing its subthreads' screenshots). On this machine every path is resolved through
 // its symlinks before it is let through, so a link inside a root can't lead outside it.
+import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { parseDataFile } from "../core/data";
 import { tailText } from "../core/live";
-import type { LoadResult } from "../core/program";
+import type { LoadAnswer, LoadResult } from "../core/program";
 import type { FileUrlResult, FolderFilesResult } from "../shared/rpc";
 import { TAIL_WINDOW_BYTES, createLocalHostDetector, readTailLocal, readTailRange } from "../server-loads";
 import { Lru, TtlCache } from "./cache";
@@ -214,6 +215,15 @@ export function createFiles(bb: BbPluginApi) {
    * carries the file's hash, so a live card re-reading an unchanged file skips comparing values.
    */
   async function loadFile(threadId: string, requested: string, raw: boolean, tail = false, signal?: AbortSignal): Promise<LoadResult> {
+    return (await readForLoad(threadId, requested, raw, tail, signal)) as LoadResult;
+  }
+
+  /** loadFile for a card's re-read: only { unchanged } when the content still has the card's fingerprint. */
+  async function loadFileSince(threadId: string, requested: string, raw: boolean, tail: boolean, signal: AbortSignal | undefined, since: string | undefined): Promise<LoadAnswer> {
+    return unchangedSince(await readForLoad(threadId, requested, raw, tail, signal, since), since);
+  }
+
+  async function readForLoad(threadId: string, requested: string, raw: boolean, tail: boolean, signal?: AbortSignal, since?: string): Promise<LoadAnswer> {
     if (tail) {
       if (signal?.aborted) return { ok: false, error: "file read aborted" };
       const where = await resolvePath(threadId, requested);
@@ -221,17 +231,17 @@ export function createFiles(bb: BbPluginApi) {
       if (signal?.aborted) return { ok: false, error: "file read aborted" };
       if (await isLocalHost(where.root.hostId)) {
         const local = await readTailLocal(where.root.path, where.target, MAX_TAIL_FILE_BYTES, TAIL_CHARS, TAIL_WINDOW_BYTES, signal);
-        if (local) return local;
+        if (local) return withTailFingerprint(local);
       } else {
         const ranged = await tryReadTailRange(where.root, where.target, signal);
-        if (ranged) return ranged;
+        if (ranged) return withTailFingerprint(ranged);
       }
       if (signal?.aborted) return { ok: false, error: "file read aborted" };
       const file = await readFile(threadId, requested, MAX_TAIL_FILE_BYTES, signal);
       if (!file.ok) return file;
       if (file.encoding !== "utf8") return { ok: false, error: "not a text file" };
       const { text, truncated } = tailText(file.content, TAIL_CHARS);
-      return { ok: true, value: { text, size: Buffer.byteLength(file.content), truncated }, ...(file.sha256 ? { fingerprint: file.sha256 } : {}) };
+      return withTailFingerprint({ ok: true, value: { text, size: Buffer.byteLength(file.content), truncated } });
     }
     const file = await readFile(threadId, requested, MAX_DATA_BYTES, signal);
     if (!file.ok) return file;
@@ -239,6 +249,8 @@ export function createFiles(bb: BbPluginApi) {
     const fingerprint = file.sha256;
     const fp = fingerprint ? { fingerprint } : {};
     if (raw) return { ok: true, value: file.content.startsWith("\uFEFF") ? file.content.slice(1) : file.content, ...fp };
+    // Unchanged since the card's copy: no parse, and nothing large goes back over the wire.
+    if (fingerprint && fingerprint === since) return { ok: true, unchanged: true, fingerprint };
     const parsed = parseDataFile(requested, file.content);
     return parsed.ok ? { ...parsed, ...fp } : parsed;
   }
@@ -347,7 +359,22 @@ export function createFiles(bb: BbPluginApi) {
     }
   }
 
-  return { threadRoots, resolvePath, readFile, loadFile, fileUrl, folderFiles, loadImage, loadModel, storageRelative, leaseRoot };
+  return { threadRoots, resolvePath, readFile, loadFile, loadFileSince, fileUrl, folderFiles, loadImage, loadModel, storageRelative, leaseRoot };
 }
 
 export type Files = ReturnType<typeof createFiles>;
+
+/** A tail read's own fingerprint (the window's text and the file's size), so live logs skip unchanged re-reads too. */
+export function withTailFingerprint(r: LoadResult): LoadResult {
+  if (!r.ok || r.fingerprint) return r;
+  const v = r.value as { text?: unknown; size?: unknown; truncated?: unknown };
+  if (typeof v?.text !== "string") return r;
+  const fingerprint = createHash("sha256").update(`${String(v.size)}:${String(v.truncated)}:`).update(v.text).digest("hex");
+  return { ...r, fingerprint };
+}
+
+/** The answer to a re-read: just { unchanged } when the content still has the card's fingerprint. */
+export function unchangedSince(r: LoadAnswer, since: string | undefined): LoadAnswer {
+  if (!since || !r.ok || "unchanged" in r || r.fingerprint !== since) return r;
+  return { ok: true, unchanged: true, fingerprint: since };
+}

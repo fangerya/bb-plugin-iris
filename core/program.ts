@@ -56,10 +56,12 @@ export function compile(source: string): Program {
  * a live re-read with the same fingerprint is the same value, so the runtime skips comparing it.
  */
 export type LoadResult = { ok: true; value: unknown; fingerprint?: string } | { ok: false; error: string };
+/** A loader's answer to a re-read: unchanged when the file still has the fingerprint sent as `since`. */
+export type LoadAnswer = LoadResult | { ok: true; unchanged: true; fingerprint: string };
 
 export interface RuntimeOptions {
   /** Reads a workspace or thread-storage file; resolves to parsed data, raw text, or with tail the end of a growing text file ({text, size, truncated}). */
-  load?: (path: string, raw: boolean, tail?: boolean) => Promise<LoadResult>;
+  load?: (path: string, raw: boolean, tail?: boolean, since?: string) => Promise<LoadAnswer>;
   /** State values saved from an earlier session of this card. */
   saved?: Record<string, unknown>;
   now?: () => number;
@@ -282,12 +284,21 @@ export class CardRuntime implements Host {
       this.loads.set(key, { status: "error", error, readAt: before?.readAt, fetchedAt: before?.fetchedAt });
       this.notify();
     };
-    this.options.load(path, raw, tail).then(
+    // A good copy's fingerprint lets the server answer "unchanged" instead of the whole file.
+    const since = previous?.status === "ok" && !previous.retryError ? previous.fingerprint : undefined;
+    this.options.load(path, raw, tail, since).then(
       (r) => {
         if (!this.loads.has(key)) return; // dropped while it was in flight
         if (!r.ok) return failed(r.error);
         const before = this.loads.get(key);
         const goodAt = this.now();
+        if ("unchanged" in r) {
+          // The copy on screen is still current. An answer that no longer matches it (the entry
+          // changed while this read ran) is ignored: the next re-read brings the content.
+          if (before?.status === "ok" && before.fingerprint === r.fingerprint) this.loads.set(key, { ...before, fetching: false, goodAt, retryError: undefined });
+          else if (before?.status === "ok") this.loads.set(key, { ...before, fetching: false, stale: true });
+          return;
+        }
         const same = before !== undefined && before.status === "ok" && !before.retryError && sameValue(before, r);
         // A live refresh that changed nothing keeps the old value, so views keep
         // their memos (a 20,000-row grid doesn't re-index), and doesn't re-render.

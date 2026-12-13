@@ -5,7 +5,7 @@ import { plainText } from "../core/web";
 import { cardTitle, firstCardTitle } from "../core/pins";
 import { cardsInMessage } from "../core/cards";
 import { placeholders } from "../core/l10n";
-import { CardRuntime, compile, type LoadResult } from "../core/program";
+import { CardRuntime, compile, type LoadAnswer, type LoadResult } from "../core/program";
 import { isReactApp } from "../server/checks";
 
 const timed = (fn: () => unknown) => {
@@ -87,6 +87,30 @@ describe("card runtime", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(rt.load("a.json")).toEqual({ rows: [4] });
     expect(rt.version).toBeGreaterThan(version);
+  });
+
+  it("sends its fingerprint on a re-read and keeps the value when the answer is unchanged", async () => {
+    const sent: (string | undefined)[] = [];
+    let answer: LoadAnswer = { ok: true, value: { rows: [1, 2, 3] }, fingerprint: "sha-1" };
+    const rt = new CardRuntime(compile('<let d={load("a.json")} />'), { load: async (_p, _raw, _tail, since) => (sent.push(since), answer) });
+    rt.load("a.json");
+    await new Promise((r) => setTimeout(r, 0));
+    const first = rt.load("a.json");
+    const version = rt.version;
+    answer = { ok: true, unchanged: true, fingerprint: "sha-1" };
+    rt.reloadFiles();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([undefined, "sha-1"]);
+    expect(rt.load("a.json")).toBe(first);
+    expect(rt.version).toBe(version);
+    // An unchanged answer that no longer matches the copy reads the file whole again.
+    answer = { ok: true, unchanged: true, fingerprint: "sha-9" };
+    rt.reloadFiles();
+    await new Promise((r) => setTimeout(r, 0));
+    answer = { ok: true, value: { rows: [7] }, fingerprint: "sha-9" };
+    rt.load("a.json");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(rt.load("a.json")).toEqual({ rows: [7] });
   });
 
   it("still compares values from a reader without fingerprints", async () => {

@@ -1,7 +1,7 @@
 {
   "files": {
     "a11y-page-SUNKT5AR.png": 24927,
-    "agents-G7Y6VEJP.js": 45842,
+    "agents-TBCD3UEB.js": 45842,
     "assets-T7S2DWV5.js": 64006,
     "board-2SDN6PCZ.js": 20054,
     "clip-B9SDR9GD.mp4": 128643,
@@ -9,7 +9,7 @@
     "compare-HCYFHLST.js": 54797,
     "craft-5XU2A3L6.js": 20070,
     "datagrid-U5NOND63.js": 30105,
-    "debug-63RWKR63.js": 76765,
+    "debug-CB3NIYXZ.js": 76765,
     "evidence-NNXESRH5.js": 27302,
     "gallery-LGKXIQHM.js": 165012,
     "geo-us-Q2BATQH6.js": 24224,
@@ -57,18 +57,18 @@
     "scene-MC5H4XSF.js": 38562,
     "sheet-27PMMPMX.js": 32903,
     "snapshot-LIHNLNZ3.js": 24619,
-    "tools-SFSM3OS6.js": 57887,
-    "track-LTRNY7RL.js": 32765
+    "tools-VIGEKAOJ.js": 57845,
+    "track-HSD5CYW5.js": 32719
   },
   "entries": {
-    "agents": "agents-G7Y6VEJP.js",
+    "agents": "agents-TBCD3UEB.js",
     "assets": "assets-T7S2DWV5.js",
     "board": "board-2SDN6PCZ.js",
     "codework": "codework-FAVERCBV.js",
     "compare": "compare-HCYFHLST.js",
     "craft": "craft-5XU2A3L6.js",
     "datagrid": "datagrid-U5NOND63.js",
-    "debug": "debug-63RWKR63.js",
+    "debug": "debug-CB3NIYXZ.js",
     "evidence": "evidence-NNXESRH5.js",
     "gallery": "gallery-LGKXIQHM.js",
     "geo-us": "geo-us-Q2BATQH6.js",
@@ -92,8 +92,8 @@
     "scene": "scene-MC5H4XSF.js",
     "sheet": "sheet-27PMMPMX.js",
     "snapshot": "snapshot-LIHNLNZ3.js",
-    "tools": "tools-SFSM3OS6.js",
-    "track": "track-LTRNY7RL.js"
+    "tools": "tools-VIGEKAOJ.js",
+    "track": "track-HSD5CYW5.js"
   },
   "styles": {
     "katex": "katex-KI5REV3G.css"

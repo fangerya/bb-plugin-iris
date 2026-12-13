@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFiles, inside, real, underRoot } from "../server/files";
+import { createFiles, inside, real, underRoot, unchangedSince, withTailFingerprint } from "../server/files";
 import { fakeBb, type FakeThread } from "./server-fake";
 
 // A workspace, bb's thread-storage folder with three threads, and a secret folder outside all of them.
@@ -68,6 +68,28 @@ describe("load() reads", () => {
     expect(r).toMatchObject({ ok: true, value: { n: 1 } });
     expect(r.ok && r.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(await files.loadFile("thr_a", "$BB_THREAD_STORAGE/own.json", false)).toMatchObject({ ok: true, value: { own: true } });
+  });
+  it("answers a re-read of an unchanged file with { unchanged } instead of the content", async () => {
+    const { files } = setup();
+    const first = await files.loadFile("thr_a", "src/a.json", false);
+    const fp = first.ok ? first.fingerprint : undefined;
+    expect(fp).toBeTruthy();
+    expect(await files.loadFileSince("thr_a", "src/a.json", false, false, undefined, fp)).toEqual({ ok: true, unchanged: true, fingerprint: fp });
+    expect(await files.loadFileSince("thr_a", "src/a.json", true, false, undefined, fp)).toEqual({ ok: true, unchanged: true, fingerprint: fp });
+    // Another fingerprint, or none, brings the content.
+    expect(await files.loadFileSince("thr_a", "src/a.json", false, false, undefined, "f".repeat(64))).toMatchObject({ ok: true, value: { n: 1 } });
+    expect(await files.loadFileSince("thr_a", "src/a.json", false, false, undefined, undefined)).toMatchObject({ ok: true, value: { n: 1 } });
+  });
+  it("fingerprints tail reads, so an unchanged log answers { unchanged } too", () => {
+    const a = withTailFingerprint({ ok: true, value: { text: "line 1\n", size: 7, truncated: false } });
+    const b = withTailFingerprint({ ok: true, value: { text: "line 1\n", size: 7, truncated: false } });
+    const grown = withTailFingerprint({ ok: true, value: { text: "line 1\n", size: 9, truncated: false } });
+    const fp = a.ok ? a.fingerprint : undefined;
+    expect(fp).toMatch(/^[0-9a-f]{64}$/);
+    expect(b.ok && b.fingerprint).toBe(fp);
+    expect(grown.ok && grown.fingerprint).not.toBe(fp);
+    expect(unchangedSince(b, fp)).toEqual({ ok: true, unchanged: true, fingerprint: fp });
+    expect(unchangedSince(grown, fp)).toBe(grown);
   });
   it("refuses paths that climb out or point elsewhere", async () => {
     const { files } = setup();

@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import type { ElementNode } from "../core/ast";
 import { findComponent } from "../core/catalog/runtime";
 import { IrisError } from "../core/evaluate";
-import { CardRuntime, compile, type LoadResult, type Program } from "../core/program";
+import { CardRuntime, compile, type LoadAnswer, type LoadResult, type Program } from "../core/program";
 import { MAX_LINK_SOURCE, PLAYGROUND_URL, playLink } from "../shared/playground";
 import type { RpcContract } from "../shared/rpc";
 import { EnvContext, type IrisEnv, type IrisMode, useActions } from "./env";
@@ -95,7 +95,9 @@ function useStreamedSource(source: string, streaming: boolean): string {
  */
 export function IrisBlock(props: BlockProps) {
   const source = useStreamedSource(props.source, props.streaming);
-  return <BlockBody {...props} source={source} />;
+  // The runtime and its file reader belong to one thread: another thread starts a fresh card, so it
+  // never reads the previous thread's files.
+  return <BlockBody key={props.threadId ?? ""} {...props} source={source} />;
 }
 
 const BlockBody = memo(function BlockBody(props: BlockProps) {
@@ -112,7 +114,7 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
   }, [source, streaming]);
 
   const loader = useCallback(
-    async (path: string, raw: boolean, tail?: boolean): Promise<LoadResult> => {
+    async (path: string, raw: boolean, tail?: boolean, since?: string): Promise<LoadAnswer> => {
       // bb's own live data, read by Iris's server for this card's thread.
       if (isBbSource(path)) {
         const r = await rpc.call("bb_data", { threadId, spec: path });
@@ -127,7 +129,8 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
         return { ok: true, value: { text, size: text.length, truncated: false } };
       }
       if (!threadId) return { ok: false, error: "files load only inside a thread" };
-      return rpc.call("load_file", tail ? { threadId, path, tail: true } : { threadId, path, raw });
+      const ifChanged = since ? { since } : {};
+      return rpc.call("load_file", tail ? { threadId, path, tail: true, ...ifChanged } : { threadId, path, raw, ...ifChanged });
     },
     [rpc, threadId],
   );
@@ -160,24 +163,33 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
   );
   const version = runtime.version;
 
-  // Saved state: restored once, written back after changes.
-  const restored = useRef(false);
+  // Saved state: restored once per key, written back after changes. A new key (a message that got
+  // its final id) restores again, and nothing is written under it before that read is in.
+  const restored = useRef<string | null>(null);
   const [ready, setReady] = useState(stateKey === null);
   useEffect(() => {
-    if (!stateKey || restored.current || streaming) {
+    if (!stateKey || restored.current === stateKey || streaming) {
       if (!stateKey) setReady(true);
       return;
     }
-    restored.current = true;
+    if (restored.current !== null) {
+      // A new key: nothing is written under it until its own saved state is read.
+      savedVersion.current = -1;
+      setReady(false);
+    }
+    restored.current = stateKey;
+    const asked = stateKey;
     rpc.call("state_get", { key: stateKey }).then(
       (r) => {
+        // An answer for a key this card has since left belongs to another card's state.
+        if (restored.current !== asked) return;
         // "@" keys hold a component's own progress (a quiz round, a timer), saved beside <state>.
         if (r.state) lastSaved.current = { ...r.state };
         if (r.state) for (const [k, v] of Object.entries(r.state)) if (runtime.hasState(k) || k.startsWith("@")) runtime.state.set(k, v);
         if (r.state) runtime.update(runtime.program);
         setReady(true);
       },
-      () => setReady(true),
+      () => restored.current === asked && setReady(true),
     );
   }, [stateKey, streaming, rpc, runtime]);
   const savedVersion = useRef(-1);
@@ -465,7 +477,11 @@ export async function copyCardImage(root: HTMLElement, title: string): Promise<v
     toast.error(`Couldn't draw the card: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
-  if ((await experimental_saveFile({ fileName: imageFileName(title), blob })) === "started") toast.success("Saved the card as an image");
+  try {
+    if ((await experimental_saveFile({ fileName: imageFileName(title), blob })) === "started") toast.success("Saved the card as an image");
+  } catch (e) {
+    toast.error(`Couldn't save the image: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 export function titleOf(source: string): string {

@@ -136,7 +136,8 @@ export function TableView({ props }: ViewProps) {
   // Measured after layout, only when the table's content or room changes (not on every render).
   useLayoutEffect(() => {
     if (!table.current) return;
-    setNeed(table.current.offsetWidth);
+    const needed = table.current.offsetWidth;
+    setNeed(needed);
     const next = new Set<number>();
     // Stacked rows show every value whole; the hidden table behind them is only measured.
     if (!stackedRef.current)
@@ -144,7 +145,9 @@ export function TableView({ props }: ViewProps) {
         if ([...tr.cells].some((td) => td.scrollWidth > td.clientWidth + 1)) next.add(k);
       });
     setCut((prev) => (prev.size === next.size && [...next].every((k) => prev.has(k)) ? prev : next));
-    setMeasured((prev) => (prev?.key === measureKey && prev.width === width ? prev : { key: measureKey, width }));
+    // Only stacked rows read this; a table that fits skips the second render it would cost. Decided
+    // from this measure, not the last render, so a table that starts stacking now records it too.
+    if (width > 0 && cols.length >= 3 && needed > width + 4) setMeasured((prev) => (prev?.key === measureKey && prev.width === width ? prev : { key: measureKey, width }));
     // withTable: the table mounting again (new rows, a new width) is what needs measuring.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measureKey, open, width, pending, withTableDep(measured, measureKey, width)]);

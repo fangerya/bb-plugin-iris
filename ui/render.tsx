@@ -2,11 +2,12 @@
 // it was written in, so a <Row> inside rows.map((r) => ...) sees r. A failing
 // element shows its own error and leaves the rest of the card alone.
 
-import { Component, Fragment, type ErrorInfo, type ReactNode } from "react";
+import { Component, Fragment, useRef, type ErrorInfo, type ReactNode } from "react";
 import type { ElementNode, Node } from "../core/ast";
 import { ALL_TAG_NAMES, findComponent, type RuntimeComponent as ComponentSpec } from "../core/catalog/runtime";
 import { type ElementValue, IrisError, type Scope, isActionValue, isElementValue, isFnValue, isPendingValue, toText } from "../core/evaluate";
 import { DECLARATION_TAGS, asIrisError, position } from "../core/program";
+import { stableProps } from "../core/stable";
 import { collapse, dedent, didYouMean } from "../core/text";
 import { useEnv } from "./env";
 import { Prose } from "./views/prose";
@@ -65,6 +66,8 @@ export function renderElementValue(v: unknown): ReactNode {
 
 export function ElementView({ node, scope }: { node: ElementNode; scope: Scope }) {
   const env = useEnv();
+  // The props this element drew with last, so equal data keeps its reference across renders.
+  const lastProps = useRef<Record<string, unknown> | null>(null);
   if (DECLARATION_TAGS.has(node.name)) return null;
   if (node.name === "") return <>{renderNodes(node.children, scope)}</>;
   const spec = findComponent(node.name);
@@ -80,6 +83,8 @@ export function ElementView({ node, scope }: { node: ElementNode; scope: Scope }
     return <InlineError error={err} context={`<${spec.name} ${name}>`} />;
   }
   coerce(spec, props);
+  stableProps(lastProps.current, props);
+  lastProps.current = props;
   const textOnly = node.children.every((c) => c.kind === "text");
   let text: string | null = null;
   let children: ReactNode = null;
