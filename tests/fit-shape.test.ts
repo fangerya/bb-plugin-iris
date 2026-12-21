@@ -57,6 +57,12 @@ describe("a Table drawn as Acceptance", () => {
     ];
     expect(fitShape("Table", { rows })).toBeNull();
   });
+  it("reads task words as results only in a column named for results", () => {
+    const tasks = [{ check: "Docs", status: "done" }, { check: "Changelog", status: "pending" }];
+    expect(fitShape("Table", { rows: tasks })).toBeNull();
+    expect(fitShape("Table", { rows: tasks.map((r) => ({ check: r.check, result: r.status })) })?.component).toBe("Acceptance");
+    expect(fitShape("Table", { rows: [{ check: "Docs", status: "passed" }, { check: "Changelog", status: "failed" }] })?.component).toBe("Acceptance");
+  });
   it("keeps a single row as a Table", () => {
     expect(fitShape("Table", { rows: checks.slice(0, 1) })).toBeNull();
   });
@@ -112,6 +118,11 @@ describe("Screens and Compare", () => {
     expect(fitShape("Gallery", { images: [...shots, { src: "data:image/png;base64,AAAA" }] })).toBeNull();
     expect(fitShape("Gallery", { images: [...shots, { src: "e.png", caption: "Settings, iPhone" }] })).toBeNull();
     expect(fitShape("Gallery", { images: [{ src: "a.png", caption: "Home, iPhone" }, { src: "b.png", caption: "Settings, iPhone" }] })).toBeNull();
+  });
+  it("keeps shots that would leave most of the matrix Missing, and a Gallery with its own column count", () => {
+    expect(fitShape("Gallery", { images: ["shots/login-iphone.png", "shots/settings-ipad.png"] })).toBeNull();
+    expect(fitShape("Gallery", { images: [{ src: "a.png", caption: "iPhone 15 Pro" }, { src: "b.png", caption: "iPad Air" }, { src: "c.png", caption: "Mac mini" }] })).toBeNull();
+    expect(fitShape("Gallery", { images: shots, columns: 2 })).toBeNull();
   });
   it("draws one before and after pair as Compare, before first", () => {
     expect(fitShape("Gallery", { images: [{ src: "new.png", caption: "After" }, { src: "old.png", caption: "Before" }] })).toEqual({

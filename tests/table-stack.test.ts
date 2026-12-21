@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { labelRoom, wrapLabel } from "../core/label-wrap";
 import { stackLayout, statusColumn, statusTone, type StackColumn } from "../core/table-layout";
-import { MIN_WIDE_COLUMN, widePlacement } from "../ui/wide";
+import { MIN_WIDE_COLUMN, spansColumn, widePlacement } from "../ui/wide";
 
 type C = StackColumn & { key: string };
 const col = (key: string, extra: Partial<C> = {}): C => ({ key, label: key, align: "left", ...extra });
@@ -63,6 +63,10 @@ describe("status columns", () => {
     expect(statusColumn("Status", ["Waiting on the design review before anything else"])).toBe(false);
     expect(statusColumn("Result", ["1.2 s", "0.4 s", { $iris: "element" }])).toBe(false);
   });
+  it("reads State and Risk as statuses only when their values are status words", () => {
+    expect(statusColumn("State", ["California", "New York", "Texas"])).toBe(false);
+    expect(statusColumn("State", ["open", "merged", "draft"])).toBe(true);
+  });
   it("reads a toned column of short values as statuses", () => {
     expect(statusColumn("Jump", ["major", "minor"], true)).toBe(true);
   });
@@ -106,5 +110,10 @@ describe("the wide block", () => {
   });
   it("never grows from a phone-width column", () => {
     expect(MIN_WIDE_COLUMN).toBeGreaterThan(390);
+    expect(spansColumn(340, 358)).toBe(false);
+  });
+  it("grows only for a Table that spans the column, not one in a Row or Grid cell", () => {
+    expect(spansColumn(688, 720)).toBe(true);
+    expect(spansColumn(330, 720)).toBe(false);
   });
 });

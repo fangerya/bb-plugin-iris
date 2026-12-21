@@ -148,7 +148,7 @@ export function TabsView({ props, node, scope }: ViewProps) {
     const el = strip.current;
     const tab = el?.children[active] as HTMLElement | undefined;
     if (!el || !tab || el.scrollWidth <= el.clientWidth) return;
-    const left = tab.offsetLeft - el.offsetLeft;
+    const left = tab.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft;
     if (left < el.scrollLeft || left + tab.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollTo({ left: Math.max(0, left - 16), behavior: "smooth" });
   }, [active]);
   if (!tabs.length) return null;

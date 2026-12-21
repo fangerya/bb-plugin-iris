@@ -6,20 +6,34 @@
 //
 // The block's content stays mounted while it moves into the wide frame: it renders once, into a
 // node of its own, and that node is moved between the two frames, so no state or load starts again.
+// The move is a real DOM move, once, right after a Table asks: an iframe in the same block reloads
+// and focus inside the block is lost at that moment.
 import { experimental_WideBlock as WideBlock } from "@get-bb/plugin-sdk/app";
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-/** Asks the block for this many more pixels than the column; asks only ever grow it. */
-const WideContext = createContext<((extra: number) => void) | null>(null);
+/**
+ * Asks the block for this many more pixels than the column; asks only ever grow it. The asker says
+ * how wide it is: only a Table about as wide as the column asks (one in a Row or Grid cell would grow
+ * the whole block and still not fit).
+ */
+type WideAsk = (extra: number, width: number) => void;
+const WideContext = createContext<WideAsk | null>(null);
 
 /** How a Table asks its block for room, or null outside a block that can grow. */
-export function useWideRequest(): ((extra: number) => void) | null {
+export function useWideRequest(): WideAsk | null {
   return useContext(WideContext);
 }
 
 /** Below this column width (a phone, a narrow panel), a block never grows. */
 export const MIN_WIDE_COLUMN = 560;
+/** A Table this much narrower than the column (card padding aside) sits in a cell and does not ask. */
+const CELL_SLACK = 64;
+
+/** Whether an ask from a box this wide grows the block: a box that spans the column does. */
+export function spansColumn(width: number, column: number): boolean {
+  return column >= MIN_WIDE_COLUMN && width >= column - CELL_SLACK;
+}
 
 /**
  * Where the wider block sits: as wide as asked for, within the room bb gives, centered on the text
@@ -46,7 +60,11 @@ export function WideFence({ children }: { children: ReactNode }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const ask = useCallback((px: number) => setExtra((was) => (px > was + 1 ? Math.ceil(px) : was)), []);
+  const columnRef = useRef(0);
+  columnRef.current = columnWidth;
+  const ask = useCallback((px: number, width: number) => {
+    if (spansColumn(width, columnRef.current)) setExtra((was) => (px > was + 1 ? Math.ceil(px) : was));
+  }, []);
   const grows = extra > 0 && columnWidth >= MIN_WIDE_COLUMN;
   if (!node) return <WideContext.Provider value={null}>{children}</WideContext.Provider>;
   return (

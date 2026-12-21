@@ -36,7 +36,8 @@ export function wrapsColumn(values: readonly unknown[]): boolean {
 // reads under it, and every other column follows as a label and its value.
 
 /** Words in a column name that mark a status: its values read as chips on a stacked row's heading. */
-const STATUS_WORDS = new Set(["status", "state", "result", "results", "outcome", "verdict", "severity", "priority", "health", "risk", "ci"]);
+const STATUS_WORDS = new Set(["status", "result", "results", "outcome", "verdict", "severity", "priority", "health", "ci"]);
+const LOOSE_STATUS_WORDS = new Set(["state", "risk"]);
 /** Values that are statuses whatever the column is called. */
 const STATUS_VALUES = new Set([
   "pass", "passed", "fail", "failed", "failing", "ok", "error", "warn", "warning", "done", "todo", "to do", "blocked", "open", "closed", "merged", "draft", "pending", "running", "queued", "skipped",
@@ -57,8 +58,11 @@ export function statusColumn(label: string, values: readonly unknown[], toned = 
   if (!text.every(chipSized)) return false;
   if (toned) return true;
   const words = label.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const known = text.filter((v) => STATUS_VALUES.has(v.trim().toLowerCase())).length;
+  // "State" and "Risk" also name places and other things: there, half the values have to be status words.
+  if (words.some((w) => LOOSE_STATUS_WORDS.has(w))) return known * 2 >= text.length;
   if (words.some((w) => STATUS_WORDS.has(w))) return true;
-  return text.every((v) => STATUS_VALUES.has(v.trim().toLowerCase()));
+  return known === text.length;
 }
 
 /** The tone a status word carries when the card gives none: only the unmistakable ones. */

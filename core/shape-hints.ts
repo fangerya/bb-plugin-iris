@@ -228,6 +228,8 @@ const RESULT_STATUS: Record<string, string> = {
   untested: "untested", "not tested": "untested", "not run": "untested", skipped: "untested", pending: "untested",
   claimed: "claimed",
 };
+/** Task words ("done", "pending") and yes or no read as results only in a column named for results, not in a status column. */
+const TASK_WORDS = new Set(["done", "pending", "yes", "no", "missing"]);
 const resultStatus = (v: unknown) => (typeof v === "string" ? RESULT_STATUS[v.trim().toLowerCase().replace(/[.!]+$/, "")] : typeof v === "boolean" ? (v ? "passed" : "failed") : undefined);
 
 const EVIDENCE_COL = new Set(["evidence", "proof", "source", "link", "file", "path", "screenshot", "shot", "artifact"]);
@@ -281,9 +283,11 @@ function fitTable(props: Record<string, unknown>): Fit | null {
 
   const crit = find(rest, CHECK) as Shown | undefined;
   if (!crit || rows.length < 2) return null;
-  const result = (find(rest, RESULT, [crit]) ?? find(rest, STATUS, [crit])) as Shown | undefined;
+  const named = find(rest, RESULT, [crit]) as Shown | undefined;
+  const result = named ?? (find(rest, STATUS, [crit]) as Shown | undefined);
   if (!result) return null;
-  if (!rows.every((r) => typeof r[crit.key] === "string" && (r[crit.key] as string).trim() && resultStatus(r[result.key]))) return null;
+  const task = (v: unknown) => !named && typeof v === "string" && TASK_WORDS.has(v.trim().toLowerCase());
+  if (!rows.every((r) => typeof r[crit.key] === "string" && (r[crit.key] as string).trim() && resultStatus(r[result.key]) && !task(r[result.key]))) return null;
   // At most a note and an evidence column besides; anything else would be lost.
   const others = rest.filter((c) => c !== crit && c !== result);
   let note: Shown | undefined;
@@ -350,6 +354,8 @@ function fileWords(src: string): string {
 }
 
 function fitGallery(props: Record<string, unknown>): Fit | null {
+  // A Gallery laid out with its own column count stays as laid out.
+  if (props.columns != null) return null;
   if (!Array.isArray(props.images) || props.images.length < 2 || props.images.length > 120) return null;
   const images = galleryImages(props.images);
   if (!images) return null;
@@ -391,8 +397,14 @@ function fitGallery(props: Record<string, unknown>): Fit | null {
   const named = shots.filter((s) => s.screen).length;
   if (named && named !== shots.length) return null;
   if (!named) for (const s of shots) s.screen = title ?? "Screen";
-  if (new Set(shots.map((s) => s.column)).size < 2) return null;
+  const columns = new Set(shots.map((s) => s.column));
+  const screens = new Set(shots.map((s) => s.screen));
+  if (columns.size < 2) return null;
   if (new Set(shots.map((s) => `${s.screen}\n${s.column}`)).size !== shots.length) return null;
+  // A matrix, not a set of unrelated shots: some screen is shot on two columns, and most cells are
+  // filled (product photos "iPhone 15 Pro", "iPad Air" would be a grid of Missing tiles).
+  if (![...screens].some((sc) => shots.filter((s) => s.screen === sc).length >= 2)) return null;
+  if (shots.length < 0.6 * screens.size * columns.size) return null;
   return { component: "Screens", props: { shots, ...(title ? { title } : {}) }, why: "captions name devices" };
 }
 

@@ -163,7 +163,7 @@ export function TableView({ props }: ViewProps) {
     if (width > 0 && cols.length >= 2 && needed > width + 4) {
       setMeasured((prev) => (prev?.key === measureKey && prev.width === width ? prev : { key: measureKey, width }));
       // In chat on a desktop, the block grows past the text column so the columns fit (bb caps how far).
-      wide?.(needed - width);
+      wide?.(needed - width, width);
     }
     // withTable: the table mounting again (new rows, a new width) is what needs measuring.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,7 +340,7 @@ function StackedRows({ cols, rows, onRowClick }: { cols: Column[]; rows: Record<
             <div className="flex min-w-0 items-start gap-2 text-[13px] leading-snug">
               <StackedValue col={head} row={r} className={cn("min-w-0 flex-1", body && "font-medium")} />
               {chips.length ? (
-                <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                <span className="flex min-w-0 max-w-[50%] flex-wrap justify-end gap-1">
                   {chips.map((c) => (
                     <StackedChip key={c.key} col={c} row={r} />
                   ))}
