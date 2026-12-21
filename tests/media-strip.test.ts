@@ -195,6 +195,14 @@ describe("the server read", () => {
     expect(reads()).toBe(3);
   });
 
+  it("treats a turn that starts during the read as running", async () => {
+    const { strip, fake } = setup({ text: "shots/a.png", after: 0 });
+    let n = 0;
+    fake.override("threads.get", (async () => ({ id: "thr_a", projectId: "p", deletedAt: null, environment: { id: "env", path: ws, hostId: "host_local" }, status: n++ === 0 ? "idle" : "active" })) as never);
+    const r = await strip.messageMedia("thr_a", "msg_1", 0);
+    expect(r.ok && r.settled).toBe(false);
+  });
+
   it("matches a card's workspace path with a reply's absolute link to the same file", async () => {
     const text = `\`\`\`iris\n<Image src="shots/a.png" />\n\`\`\`\nSee ${ws}/shots/a.png`;
     expect(await setup({ text }).strip.messageMedia("thr_a", "msg_1", 0)).toMatchObject({ ok: true, items: [] });

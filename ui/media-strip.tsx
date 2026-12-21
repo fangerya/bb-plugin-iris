@@ -23,6 +23,8 @@ const ASPECT_MIN = 0.5;
 const ASPECT_MAX = 1.9;
 /** While a reply may still be streaming, how often the strip asks again. */
 export const UNSETTLED_RETRY_MS = 4_000;
+/** While a reply's text holds still but its turn runs on (tools after it), how often it is read. */
+export const UNSETTLED_IDLE_MS = 30_000;
 /** How long a reply's seq must hold still before the strip reads it. */
 export const SEQ_SETTLE_MS = 1_500;
 /** A lease URL this close to expiry is asked for again before it is drawn. */
@@ -92,15 +94,22 @@ export function MessageMediaStrip({ message }: ExperimentalMessageMetadataProps)
     if (!active) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let asked = { seq: -1, at: 0 };
     const ask = () => {
-      void readMessageMedia(rpc, threadId, id, seqRef.current).then((r) => {
+      asked = { seq: seqRef.current, at: Date.now() };
+      void readMessageMedia(rpc, threadId, id, asked.seq).then((r) => {
         if (!live) return;
         setResult((prev) => (prev && JSON.stringify(prev) === JSON.stringify(r) ? prev : r));
-        // A reply still streaming links more as it goes: ask again while it shows.
-        if (r.ok && !r.settled) timer = setTimeout(ask, UNSETTLED_RETRY_MS);
+        // A reply still streaming links more as it goes: ask again while it shows, but only when
+        // its seq moved (new text) or, while tools run after it, every UNSETTLED_IDLE_MS.
+        if (r.ok && !r.settled) timer = setTimeout(retry, UNSETTLED_RETRY_MS);
         // Stream URLs are leases: ask for fresh ones before these run out.
         else if (r.ok && r.items.length && r.expiresAtMs !== null) timer = setTimeout(ask, Math.max(10_000, r.expiresAtMs - LEASE_MARGIN_MS - Date.now()));
       });
+    };
+    const retry = () => {
+      if (seqRef.current !== asked.seq || Date.now() - asked.at >= UNSETTLED_IDLE_MS) ask();
+      else timer = setTimeout(retry, UNSETTLED_RETRY_MS);
     };
     ask();
     return () => {

@@ -63,11 +63,16 @@ export function createStrip(deps: { bb: BbPluginApi; files: Files; enabled: () =
   async function readLinks(threadId: string, messageId: string, seq: number): Promise<Links> {
     const hit = settled.get(key(threadId, messageId));
     if (hit) return hit;
-    // The thread's status first: a reply that finishes between the two reads then reads as still
-    // running and is asked for again, never cached cut off.
-    const t = (await bb.sdk.threads.get({ threadId })) as { status?: unknown; runtime?: { status?: unknown } };
-    const running = RUNNING.has(String(t.runtime?.status ?? t.status ?? ""));
+    // The thread's status on both sides of the read: a reply that finishes or a turn that starts
+    // meanwhile reads as still running and is asked for again, never cached cut off.
+    const isRunning = async () => {
+      const t = (await bb.sdk.threads.get({ threadId })) as { status?: unknown; runtime?: { status?: unknown } };
+      return RUNNING.has(String(t.runtime?.status ?? t.status ?? ""));
+    };
+    const before = await isRunning();
     const r = await bb.sdk.threads.message({ threadId, seq, before: NEIGHBORS, after: NEIGHBORS });
+    // And after: a turn that starts between the reads counts too.
+    const running = before || (await isRunning());
     const norm = await normalizer(threadId);
     const rows: Row[] = [...r.before, r.message, ...r.after].map((m) => ({ id: m.id, role: m.role, text: m.text }));
     // Every message but the thread's last is final; the last is final once the thread rests.
