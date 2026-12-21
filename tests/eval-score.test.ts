@@ -1,10 +1,15 @@
-import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { type RunResult, aggregateCase, gate, summarize } from "../evals/aggregate";
 import { checkWithFiles, resolveFixtures } from "../evals/fixtures";
-import { loadCases } from "../evals/run";
+import { loadCases, systemPromptFor, toolNamesFor } from "../evals/run";
+import { fullInstructions, reportInstructions } from "../core/prompt";
+import { REPORT_TOOL_NAMES as SERVER_REPORT_TOOLS } from "../server/tools";
 import { type Call, type Case, parseVerdict, score } from "../evals/score";
-import { TOOLS, createTools } from "../evals/tools";
+import { REPORT_TOOL_NAMES, TOOLS, createTools, toolsFor } from "../evals/tools";
 
 const ask: Case = { id: "a", category: "ask", prompt: "", expect: ["Variants"], tools: ["iris_ask"] };
 const picker = '<state pick="a" />\n<Variants bind="pick"><Variant value="a" label="A" /><Variant value="b" label="B" /></Variants>\n<Submit />';
@@ -204,6 +209,70 @@ describe("eval tools", () => {
       expect(t.inputSchema, t.name).toEqual(reg!.parameters);
     }
   });
+});
+
+describe("report set evals", () => {
+  it("give a reports case the report set's instructions and two tools, and every other case what it had", () => {
+    for (const { c } of loadCases().cases) {
+      if (c.set === "reports") {
+        expect(systemPromptFor(c), c.id).toBe(reportInstructions());
+        expect(toolNamesFor(c), c.id).toEqual(["iris_check", "iris_docs"]);
+      } else {
+        expect(systemPromptFor(c), c.id).toBe(fullInstructions(c.stance ?? "eager"));
+        expect(toolNamesFor(c), c.id).toEqual(TOOLS.map((t) => t.name));
+      }
+    }
+  });
+  it("offer the same report tools bb gives a visible worker, and refuse the rest", async () => {
+    expect(REPORT_TOOL_NAMES).toEqual(SERVER_REPORT_TOOLS);
+    expect(toolsFor("reports").map((t) => t.name)).toEqual(["iris_docs", "iris_check"]);
+    const call = createTools(resolveFixtures({}), "reports");
+    expect(await call("iris_pin", { source: '<Card title="x" />' })).toEqual({ text: "Unknown tool iris_pin", isError: true });
+    expect((await call("iris_docs", { components: ["Acceptance"] })).text).toContain("<Acceptance>");
+  });
+  it("cover each kind of worker report, and one that needs no card", () => {
+    const worker = loadCases().cases.map(({ c }) => c).filter((c) => c.set === "reports");
+    for (const n of ["Acceptance", "Screens", "Tests", "Delta", "Table"]) expect(worker.some((c) => c.expect.includes(n)), n).toBe(true);
+    expect(worker.filter((c) => c.restraint).length).toBe(1);
+    // The gate compares only cases its baseline holds, so new cases leave the existing score alone.
+    const baseline = JSON.parse(readFileSync(new URL("../evals/baseline.json", import.meta.url), "utf8")) as { byCase?: Record<string, number> };
+    for (const c of worker) expect(baseline.byCase?.[c.id], c.id).toBeUndefined();
+  });
+  it("refuse a case with an unknown set, a stance on the report set, or a tool the set lacks", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "iris-cases-"));
+    const file = path.join(dir, "cases.json");
+    writeFileSync(
+      file,
+      JSON.stringify([
+        { id: "a", category: "worker", set: "some", prompt: "p", expect: ["Table"] },
+        { id: "b", category: "worker", set: "reports", stance: "eager", prompt: "p", expect: ["Table"] },
+        { id: "c", category: "worker", set: "reports", prompt: "p", expect: [], tools: ["iris_pin"] },
+      ]),
+    );
+    expect(loadCases(file).problems).toEqual(['a: set must be "full" or "reports"', "b: the report set has no stance", "c: expects tool iris_pin, which the eval agent doesn't have in the report set"]);
+  });
+  it("list only the report tools from the MCP server when the set says so", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "iris-mcp-"));
+    const fixtures = path.join(dir, "fixtures.json");
+    writeFileSync(fixtures, JSON.stringify(resolveFixtures({})));
+    const list = (set: string) =>
+      new Promise<string[]>((resolve, reject) => {
+        const child = spawn(path.join("node_modules", ".bin", "tsx"), ["evals/mcp-server.ts"], { env: { ...process.env, IRIS_EVAL_FIXTURES: fixtures, IRIS_EVAL_SET: set } });
+        let out = "";
+        child.stdout.on("data", (d) => {
+          out += d;
+          const line = out.split("\n").find((l) => l.includes('"tools"') && l.includes('"id":2'));
+          if (line) {
+            child.kill();
+            resolve((JSON.parse(line) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name));
+          }
+        });
+        child.on("error", reject);
+        child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
+      });
+    expect(await list("reports")).toEqual(["iris_docs", "iris_check"]);
+    expect(await list("")).toEqual(TOOLS.map((t) => t.name));
+  }, 20_000);
 });
 
 describe("eval cases", () => {

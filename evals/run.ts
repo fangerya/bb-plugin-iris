@@ -4,7 +4,9 @@
 // done, PR or CI state, data to decide on). The agent (Claude Code, headless,
 // Opus 5.5) answers with exactly the instructions Iris gives agents in bb, and
 // the same nine Iris tools (served by evals/mcp-server.ts over the case's
-// fixtures: files load() reads, earlier cards, pins); no other tools. Every
+// fixtures: files load() reads, earlier cards, pins); no other tools. A case
+// with "set": "reports" is a visible worker thread instead: it gets the report
+// set's instructions and only iris_check and iris_docs, as bb gives them. Every
 // answer is scored (evals/score.ts):
 //   - deterministic (half): Iris is used (an ```iris block, a ::iris{file} card,
 //     or a tool that shows or changes a card), every card checks clean, it uses
@@ -31,11 +33,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG } from "../core/catalog";
-import { type Stance, fullInstructions } from "../core/prompt";
+import { fullInstructions, reportInstructions } from "../core/prompt";
 import { type Baseline, type RunResult, gate as gateVerdict, summarize } from "./aggregate";
 import { type ThreadFixtures, resolveFixtures } from "./fixtures";
 import { type Call, type Case, callsForJudge, parseVerdict, score } from "./score";
-import { TOOL_NAMES } from "./tools";
+import { REPORT_TOOL_NAMES, TOOL_NAMES } from "./tools";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MODEL = "claude-opus-5-5";
@@ -97,21 +99,22 @@ function evalEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-/** The instructions an agent gets from Iris in bb, in the order bb gives them. */
-const systemPrompt = (stance: Stance) => fullInstructions(stance);
+/** The instructions an agent gets from Iris in bb for the case's thread, in the order bb gives them. */
+export const systemPromptFor = (c: Pick<Case, "set" | "stance">) => (c.set === "reports" ? reportInstructions() : fullInstructions(c.stance ?? "eager"));
+/** The tools the case's thread has in bb. */
+export const toolNamesFor = (c: Pick<Case, "set">) => (c.set === "reports" ? REPORT_TOOL_NAMES : TOOL_NAMES);
 
 const TSX = path.join(here, "..", "node_modules", ".bin", "tsx");
 /** The Iris tools over MCP, reading the run's fixtures and logging every call to `log`. */
-const mcpConfig = (log: string, fixtures: string) => JSON.stringify({ mcpServers: { iris: { command: TSX, args: [path.join(here, "mcp-server.ts")], env: { IRIS_EVAL_LOG: log, IRIS_EVAL_FIXTURES: fixtures } } } });
-const IRIS_TOOLS = TOOL_NAMES.map((t) => `mcp__iris__${t}`).join(",");
+const mcpConfig = (log: string, fixtures: string, set: string) => JSON.stringify({ mcpServers: { iris: { command: TSX, args: [path.join(here, "mcp-server.ts")], env: { IRIS_EVAL_LOG: log, IRIS_EVAL_FIXTURES: fixtures, IRIS_EVAL_SET: set } } } });
 
-function claude(prompt: string, system: string, timeoutMs = 300_000, tools: { log: string; fixtures: string } | null = null): Promise<string> {
+function claude(prompt: string, system: string, timeoutMs = 300_000, tools: { log: string; fixtures: string; set: "full" | "reports" } | null = null): Promise<string> {
   return new Promise((resolve, reject) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-eval-"));
     const sysFile = path.join(dir, "system.md");
     fs.writeFileSync(sysFile, system, { flag: "wx" });
     // Built-in tools off; the agent gets only Iris's own tools, the judge none.
-    const iris = tools ? ["--mcp-config", mcpConfig(tools.log, tools.fixtures), "--allowedTools", IRIS_TOOLS] : [];
+    const iris = tools ? ["--mcp-config", mcpConfig(tools.log, tools.fixtures, tools.set), "--allowedTools", toolNamesFor(tools).map((t) => `mcp__iris__${t}`).join(",")] : [];
     const iso = POOLED ? null : isolation();
     const child = spawn("claude", ["-p", ...(iso ? [] : POOLED ? ["--bare"] : KEYCHAIN_FLAGS), "--strict-mcp-config", ...iris, "--model", MODEL, "--append-system-prompt-file", sysFile, "--tools", "", "--output-format", "json", "--no-session-persistence"], { stdio: ["pipe", "pipe", "pipe"], env: evalEnv() });
     child.on("error", (e) => {
@@ -199,7 +202,7 @@ async function agentAnswer(c: Case, system: string, thread: ThreadFixtures): Pro
     const fixtures = path.join(dir, "fixtures.json");
     fs.writeFileSync(fixtures, JSON.stringify(thread));
     try {
-      const answer = await claude(c.prompt, system, 300_000, { log, fixtures });
+      const answer = await claude(c.prompt, system, 300_000, { log, fixtures, set: c.set ?? "full" });
       const calls: Call[] = fs.existsSync(log)
         ? fs.readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Call)
         : [];
@@ -215,7 +218,7 @@ async function agentAnswer(c: Case, system: string, thread: ThreadFixtures): Pro
 
 async function runOnce(c: Case, thread: ThreadFixtures, run: number): Promise<RunResult> {
   try {
-    const { answer, calls } = await agentAnswer(c, systemPrompt(c.stance ?? "eager"), thread);
+    const { answer, calls } = await agentAnswer(c, systemPromptFor(c), thread);
     fs.mkdirSync(path.join(here, "results", "answers"), { recursive: true });
     const tools = callsForJudge(calls);
     fs.writeFileSync(path.join(here, "results", "answers", `${c.id}${run ? `.${run + 1}` : ""}.md`), tools ? `${answer}\n\n<!-- tool calls -->\n${tools}\n` : answer);
@@ -237,7 +240,9 @@ export function loadCases(file = path.join(here, "cases.json")): { cases: { c: C
     if (seen.has(c.id)) problems.push(`${c.id}: the id is used twice`);
     seen.add(c.id);
     for (const n of c.expect) if (!names.has(n)) problems.push(`${c.id}: expects ${n}, which isn't an Iris component`);
-    for (const t of c.tools ?? []) if (![...TOOL_NAMES, "directive"].includes(t as never)) problems.push(`${c.id}: expects tool ${t}, which the eval agent doesn't have`);
+    if (c.set !== undefined && c.set !== "full" && c.set !== "reports") problems.push(`${c.id}: set must be "full" or "reports"`);
+    if (c.set === "reports" && c.stance) problems.push(`${c.id}: the report set has no stance`);
+    for (const t of c.tools ?? []) if (![...toolNamesFor(c), "directive"].includes(t as never)) problems.push(`${c.id}: expects tool ${t}, which the eval agent doesn't have${c.set === "reports" ? " in the report set" : ""}`);
     if (c.restraint && (c.expect.length || c.tools?.length || c.expectArgs)) problems.push(`${c.id}: a restraint case expects no components or tools`);
     for (const tool of Object.keys(c.expectArgs ?? {})) if (!c.tools?.includes(tool)) problems.push(`${c.id}: expectArgs names ${tool}, which tools doesn't list`);
     try {

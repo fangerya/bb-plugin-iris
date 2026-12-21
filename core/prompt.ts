@@ -320,6 +320,43 @@ const STOP = new Set(["a", "an", "and", "the", "of", "for", "to", "in", "on", "w
 const words = (t: string) => t.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 const NAMES = new Set(CATALOG.flatMap((c) => [c.name, ...(c.aliases ?? [])]).map((n) => n.toLowerCase()));
 
+interface SearchEntry {
+  c: ComponentSpec;
+  order: number;
+  names: Set<string>;
+  ownWords: string[];
+  nameWords: string[];
+  group: string;
+  summary: string[];
+  props: Set<string>;
+  docs: string[];
+}
+
+let searchIndex: SearchEntry[] | null = null;
+
+/** Every component's searchable words, built once on the first search: the catalog never changes at run time. */
+function searchEntries(): SearchEntry[] {
+  if (searchIndex) return searchIndex;
+  // Compound names split at their capitals (GeoHeatmap: geo, heatmap) before lowercasing.
+  const split = (n: string) => words(n.replace(/([a-z0-9])([A-Z])/g, "$1 $2"));
+  const unique = (list: string[]) => [...new Set(list)];
+  searchIndex = CATALOG.map((c, order) => {
+    const raw = [c.name, ...(c.aliases ?? [])];
+    return {
+      c,
+      order,
+      names: new Set(raw.map((n) => n.toLowerCase())),
+      ownWords: unique(split(c.name)),
+      nameWords: unique(raw.flatMap(split)),
+      group: c.group.toLowerCase(),
+      summary: unique(words(c.summary)),
+      props: new Set(Object.keys(c.props).map((n) => n.toLowerCase())),
+      docs: unique(Object.values(c.props).flatMap((p) => words(p.doc))),
+    };
+  });
+  return searchIndex;
+}
+
 /**
  * Components ranked by how well they match a keyword query: name and aliases first, then the
  * family and summary, then prop names and docs. Every component is searchable, indexed or not.
@@ -330,32 +367,21 @@ export function searchComponents(query: string): ComponentSpec[] {
   const terms = [...new Set(all.length === 1 ? all : all.filter((w) => !STOP.has(w)))].filter((w) => w.length > 1 || NAMES.has(w));
   if (!terms.length) return [];
   // A term matches a word that starts with it (map: maps), or that it starts with (maps: map).
-  const hit = (term: string, list: string[]) => list.some((w) => w.startsWith(term) || (term.length > 3 && term.startsWith(w) && w.length > 2));
-  const scored = CATALOG.map((c) => {
-    const raw = [c.name, ...(c.aliases ?? [])];
-    const names = raw.map((n) => n.toLowerCase());
-    // Compound names split at their capitals (GeoHeatmap: geo, heatmap) before lowercasing; a
-    // word of the component's own name beats one of an alias.
-    const split = (n: string) => words(n.replace(/([a-z0-9])([A-Z])/g, "$1 $2"));
-    const ownWords = split(c.name);
-    const nameWords = raw.flatMap(split);
-    const summary = words(c.summary);
-    const props = Object.keys(c.props).map((n) => n.toLowerCase());
-    const docs = Object.values(c.props).flatMap((p) => words(p.doc));
+  const hit = (term: string, list: string[]) => list.some((w) => w.startsWith(term) || (term.length > 3 && w.length > 2 && term.startsWith(w)));
+  const scored: { e: SearchEntry; score: number }[] = [];
+  for (const e of searchEntries()) {
     let score = 0;
     let matched = 0;
     for (const t of terms) {
-      const s = names.includes(t) ? 12 : hit(t, ownWords) ? 9 : hit(t, nameWords) ? 8 : c.group.toLowerCase() === t ? 5 : hit(t, summary) ? 3 : props.includes(t) ? 2 : hit(t, docs) ? 1 : 0;
+      // A word of the component's own name beats one of an alias.
+      const s = e.names.has(t) ? 12 : hit(t, e.ownWords) ? 9 : hit(t, e.nameWords) ? 8 : e.group === t ? 5 : hit(t, e.summary) ? 3 : e.props.has(t) ? 2 : hit(t, e.docs) ? 1 : 0;
       if (s) matched++;
       score += s;
     }
     // Matching more of the query beats matching one word strongly.
-    return { c, score: score + matched * 4 * (terms.length > 1 ? 1 : 0) };
-  });
-  return scored
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || CATALOG.indexOf(a.c) - CATALOG.indexOf(b.c))
-    .map((x) => x.c);
+    if (score > 0) scored.push({ e, score: score + (terms.length > 1 ? matched * 4 : 0) });
+  }
+  return scored.sort((a, b) => b.score - a.score || a.e.order - b.e.order).map((x) => x.e.c);
 }
 
 /** iris_docs({query}): the best matches with their props, an example for the first, and the next few by name. */

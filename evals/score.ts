@@ -25,6 +25,12 @@ export interface Case extends CaseFixtures {
   stance?: Stance;
   /** The moment is too small for a card: a short prose answer is right, and any Iris is a miss. */
   restraint?: boolean;
+  /**
+   * What the agent learns, as bb decides it for the thread: "full" (the default) is a thread a person
+   * reads, with every tool and the full instructions; "reports" is a visible worker thread, with the
+   * report set (reportInstructions()) and only iris_check and iris_docs.
+   */
+  set?: "full" | "reports";
   /** For whoever reads the case, e.g. why it needs watching; the scorer ignores it. */
   note?: string;
 }

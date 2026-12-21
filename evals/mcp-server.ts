@@ -1,15 +1,17 @@
 // The tools an agent has in bb, served to the eval agent over MCP (stdio, JSON-RPC lines). The
 // tools themselves live in evals/tools.ts: the same nine bb registers, answered from the case's
-// fixtures ($IRIS_EVAL_FIXTURES: its files, earlier cards and pins). A load() of a file the case
+// fixtures ($IRIS_EVAL_FIXTURES: its files, earlier cards and pins), or only the report set's two
+// when $IRIS_EVAL_SET is "reports". A load() of a file the case
 // doesn't hold stays pending, as it does before a file exists. Every call is logged as a JSON line
 // to $IRIS_EVAL_LOG for scoring.
 //   npx tsx evals/mcp-server.ts
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fixturesFromEnv } from "./fixtures";
-import { TOOLS, createTools } from "./tools";
+import { type ToolSet, createTools, toolsFor } from "./tools";
 
-const call = createTools(fixturesFromEnv());
+const set: ToolSet = process.env.IRIS_EVAL_SET === "reports" ? "reports" : "full";
+const call = createTools(fixturesFromEnv(), set);
 
 const send = (msg: unknown) => process.stdout.write(`${JSON.stringify(msg)}\n`);
 // Calls answer in the order they came, so the log and pins keep the agent's order.
@@ -25,7 +27,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (msg.method === "initialize") {
     send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: (msg.params?.protocolVersion as string) ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "iris", version: "1" } } });
   } else if (msg.method === "tools/list") {
-    send({ jsonrpc: "2.0", id: msg.id, result: { tools: TOOLS } });
+    send({ jsonrpc: "2.0", id: msg.id, result: { tools: toolsFor(set) } });
   } else if (msg.method === "tools/call") {
     const id = msg.id;
     const toolName = String(msg.params?.name);

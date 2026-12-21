@@ -79,6 +79,14 @@ export const TOOLS = [
 
 export const TOOL_NAMES = TOOLS.map((t) => t.name);
 
+/** The tools a visible worker thread gets in bb (server/tools.ts REPORT_TOOL_NAMES). */
+export const REPORT_TOOL_NAMES = ["iris_check", "iris_docs"];
+
+export type ToolSet = "full" | "reports";
+
+/** The tools a thread with this set sees, as bb lists them. */
+export const toolsFor = (set: ToolSet = "full"): readonly (typeof TOOLS)[number][] => (set === "reports" ? TOOLS.filter((t) => REPORT_TOOL_NAMES.includes(t.name)) : TOOLS);
+
 /** Runtime bounds matching server/tools.ts zod checks without inflating the JSON Schema sent to models. */
 const RUNTIME_SCHEMAS: Record<string, Schema> = {
   iris_docs: { type: "object", properties: { components: { type: "array", items: { type: "string", minLength: 1, maxLength: 40 }, minItems: 1, maxItems: 10 }, query: { type: "string", minLength: 1, maxLength: 200 } }, additionalProperties: false },
@@ -140,8 +148,9 @@ export function schemaError(schema: Schema, value: unknown, at = "input"): strin
 }
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
-/** One run's tools over one thread: pins and card inputs change as the agent calls them. */
-export function createTools(thread: ThreadFixtures) {
+/** One run's tools over one thread: pins and card inputs change as the agent calls them. A tool outside the set doesn't exist. */
+export function createTools(thread: ThreadFixtures, set: ToolSet = "full") {
+  const offered = new Set<string>(toolsFor(set).map((t) => t.name));
   let pins: Pin[] = thread.pins.map((p) => ({ ...p, by: p.by ?? "person", at: 0 }));
   const cards: { card: CardRef; n: number; inputs: Record<string, unknown> }[] = thread.messages
     .flatMap((m) => cardsInMessage(m.id, m.text).map((card) => ({ card, inputs: { ...m.inputs?.[String(card.index)] } })))
@@ -217,6 +226,7 @@ export function createTools(thread: ThreadFixtures) {
   }
 
   return async function call(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    if (!offered.has(name)) return { text: `Unknown tool ${name}`, isError: true };
     const tool = TOOLS.find((t) => t.name === name);
     const invalid = tool ? schemaError((RUNTIME_SCHEMAS[name] ?? tool.inputSchema) as Schema, args) : null;
     if (invalid) return { text: `Invalid arguments: ${invalid}`, isError: true };
