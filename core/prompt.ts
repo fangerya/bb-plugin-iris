@@ -132,6 +132,7 @@ export const DETAILED: Record<string, Record<string, string>> = {
     dense: "",
     onRowClick: "(row) => openFile(row.file)",
     bind: "state for the clicked row",
+    fit: "false keeps a Table that reads as checks or before and after",
   },
   List: { items: "{title, detail, icon, value, tone, badge, onClick}, or Item children", numbered: "real sequences only", divided: "" },
   Metric: { label: "", value: "", format: "", unit: 'e.g. "tests"', delta: "change, with an arrow", deltaFormat: "", better: "which way is good", note: "line under the value", trend: "number[] for a sparkline", tone: "" },
@@ -147,7 +148,7 @@ export const DETAILED: Record<string, Record<string, string>> = {
   Tests: { results: "a loaded vitest, jest, JUnit or Swift report, or {name, status: passed|failed|skipped, message, file, line, duration}", passed: "", failed: "", skipped: "totals when results lists only some", show: "", title: "" },
   Delta: { rows: "{label, before, after, better: up|down|none, format}", better: "for rows that don't say", format: "ms, bytes, percent, usd...", from: "", to: "", title: "" },
   Compare: { images: "reference first; paths, URLs or {src, label}", mode: "", threshold: "diff sensitivity, 0 to 255", title: "" },
-  Gallery: { images: "paths, URLs or {src, caption, alt}; up to 60", columns: "", aspect: "", title: "" },
+  Gallery: { images: "paths, URLs or {src, caption, alt}; up to 60", columns: "", aspect: "", title: "", fit: "false keeps device shots a grid" },
   Screens: { shots: "{screen, column, src, caption, status}: a row per screen, a column per device, theme or locale", columns: "column order", title: "" },
 };
 

@@ -303,7 +303,7 @@ export function Landing({ theme, setTheme }: { theme: ThemeName; setTheme: (t: T
             </li>
             <li>
               <Glyph name="feather" size={18} />
-              <b>Light on context.</b> About 3,000 tokens in each thread you read, a short report set in the threads your agents spawn, and nothing in hidden ones. Details load only when an agent needs them.
+              <b>Light on context.</b> About 3,100 tokens in each thread you read, a short report set in the threads your agents spawn, and nothing in hidden ones. Details load only when an agent needs them.
             </li>
           </ul>
         </div>

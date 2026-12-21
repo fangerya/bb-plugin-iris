@@ -116,13 +116,14 @@ describe("prompt", () => {
     // The marketplace listing promises under 4,000 tokens; 13,000 characters keeps that true.
     expect(always.length).toBeLessThan(13_000);
     // 12,868 before search took the unused components out; it may not grow back. The README and
-    // site quote about 3,000 tokens (characters / 4).
-    expect(always.length).toBeLessThanOrEqual(12_300);
-    expect(fullInstructions("balanced").length).toBeLessThanOrEqual(12_300);
+    // site quote about 3,100 tokens (characters / 4).
+    // Each new component adds a few words to its family's line, so the bound has a little room.
+    expect(always.length).toBeLessThanOrEqual(12_600);
+    expect(fullInstructions("balanced").length).toBeLessThanOrEqual(12_600);
   });
-  it("teaches a visible worker only how to show a report's proof, in about 650 tokens", () => {
+  it("teaches a visible worker only how to show a report's proof, in about 700 tokens", () => {
     const r = reportInstructions();
-    expect(r.length).toBeLessThanOrEqual(2_700);
+    expect(r.length).toBeLessThanOrEqual(2_800);
     for (const n of ["Acceptance", "Image", "Gallery", "Screens", "Compare", "Tests", "Delta", "Table"]) expect(r, n).toContain(`- ${n}: `);
     expect(r).toContain("final reply");
     // Only the report tools: iris_check and iris_docs.

@@ -48,7 +48,7 @@ Or straight from this repository, following its release tags:
 bb plugin install "git:https://github.com/vburojevic/bb-plugin-iris.git@^1.0.0"
 ```
 
-That's it. New agent sessions learn Iris on their own, and the gallery appears in bb's sidebar under **Iris**. Sessions that were already running pick it up when they next start or resume. Iris adds about 3,000 tokens of instructions to each thread you read: its rules, the most used components with what each prop takes, and an index of the others cards use. The rest are found by keyword search, and prop details and examples load only when an agent asks for them. Threads that agents spawn get a short report set of about 650 tokens, and hidden threads get nothing.
+That's it. New agent sessions learn Iris on their own, and the gallery appears in bb's sidebar under **Iris**. Sessions that were already running pick it up when they next start or resume. Iris adds about 3,100 tokens of instructions to each thread you read: its rules, the most used components with what each prop takes, and an index of the others cards use. The rest are found by keyword search, and prop details and examples load only when an agent asks for them. Threads that agents spawn get a short report set of about 700 tokens, and hidden threads get nothing.
 
 > [!TIP]
 > Try every component in your browser first: the [playground](https://vburojevic.github.io/bb-plugin-iris/#/play) runs Iris's real renderer, with a live editor and links you can share.
@@ -670,7 +670,7 @@ Iris reaches the threads you read, at a size that fits them. Every visible top-l
 |---|---|---|
 | `stance` | `eager` shows anything that can be shown; `balanced` keeps short answers as prose | `eager` |
 | `rollout` | `everywhere` (every top-level thread), or `trial` for threads started with `bb iris try` only | `everywhere` |
-| `workers` | What threads that agents spawn learn: `reports` (the short report set, about 650 tokens), `full` (all of Iris, about 3,000 tokens) or `off`. Hidden threads never learn Iris. An earlier `true` reads as `full`, and `false` as `reports` | `reports` |
+| `workers` | What threads that agents spawn learn: `reports` (the short report set, about 700 tokens), `full` (all of Iris, about 3,100 tokens) or `off`. Hidden threads never learn Iris. An earlier `true` reads as `full`, and `false` as `reports` | `reports` |
 | `skipPlugins` | Plugin ids, comma-separated, whose threads skip Iris | empty |
 | `webLookups` | Maps, place search and photos through Iris's server (OpenStreetMap, Photon, Wikimedia Commons) | `true` |
 

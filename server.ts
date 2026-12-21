@@ -42,7 +42,7 @@ export default async function plugin(bb: BbPluginApi) {
     workers: {
       type: "select",
       label: "What threads that agents spawn learn",
-      description: "For child threads you can see (hidden threads learn nothing unless their Iris metadata asks for it). Reports: a short set, about 650 tokens, for showing checks, screenshots, tests and numbers as cards. Full: all of Iris, about 3,000 tokens. Off: nothing. An earlier on (true) reads as Full, off as Reports.",
+      description: "For child threads you can see (hidden threads learn nothing unless their Iris metadata asks for it). Reports: a short set, about 700 tokens, for showing checks, screenshots, tests and numbers as cards. Full: all of Iris, about 3,000 tokens. Off: nothing. An earlier on (true) reads as Full, off as Reports.",
       options: ["reports", "full", "off"],
       experimental_optionLabels: { reports: "Reports", full: "Full", off: "Off" },
       default: "reports",
