@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { Chip, Glyph, Shimmer, cn, useEnv, useNow } from "@iris/ui";
 import { isPendingValue } from "../core/evaluate";
-import { type LoadErrors, STATE_LABEL, type StatusModel, type StatusStep, type SubthreadRow, type ThreadState, type WaitingItem, ageText, readStatus, rollupText } from "../core/thread-status";
+import { type LoadErrors, STATE_LABEL, type StatusModel, type StatusStep, type SubthreadRow, type ThreadState, type WaitingItem, ageText, readStatus, rollupText, statusLine } from "../core/thread-status";
 import type { ViewProps } from "../ui/render";
 
 type Palette = ReturnType<typeof useEnv>["palette"];
@@ -77,13 +77,12 @@ export function ThreadStatusView({ props }: ViewProps) {
 
 function Compact({ m }: { m: StatusModel }) {
   const { palette } = useEnv();
-  const step = m.currentIndex >= 0 ? `Step ${m.currentIndex + 1} of ${m.steps.length}: ${m.steps[m.currentIndex].label}` : m.steps.length ? `${m.done} of ${m.steps.length} steps done` : null;
-  const parts = [step, m.eta && m.state !== "done" ? `ETA ${m.eta}` : null, m.waiting.length ? (m.waiting.length === 1 ? "1 waiting on you" : `${m.waiting.length} waiting on you`) : null, m.rollup.working ? `${m.rollup.working} ${m.rollup.working === 1 ? "subthread" : "subthreads"} working` : null].filter(Boolean);
+  const line = statusLine(m);
   return (
     <div className="flex min-w-0 items-center gap-2 text-[12.5px]" role="status">
       <Dot state={m.state} />
       <span className="shrink-0 font-medium">{STATE_LABEL[m.state]}</span>
-      {parts.length ? <span className="min-w-0 flex-1 truncate text-muted-foreground">{parts.join(", ")}</span> : <span className="flex-1" />}
+      {line ? <span className="min-w-0 flex-1 truncate text-muted-foreground">{line}</span> : <span className="flex-1" />}
       {m.age ? (
         <span className="inline-flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground" style={m.stale ? { color: palette.tone.warn } : undefined} title={m.stale ? "The agent's part is old while the thread is still working" : undefined}>
           {m.stale ? <Glyph name="clock-alert" size={12} /> : null}

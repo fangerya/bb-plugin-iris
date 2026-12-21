@@ -2,7 +2,7 @@
 // source, or the path of a file holding one, so an agent can update a pinned card by rewriting
 // the file. Pins belong to one thread; the person and the thread's agent both set them.
 
-import { normalizeStatusPart, type StatusPart } from "./thread-status";
+import { STATUS_PIN_ID, normalizeStatusPart, type StatusPart } from "./thread-status";
 
 export const MAX_PINS = 5;
 export const MAX_PIN_SOURCE = 100_000;
@@ -80,7 +80,10 @@ export function firstCardTitle(source: string): string | null {
   }
 }
 
-/** An id from a title: lowercase words joined by dashes, or a short hash of the content. */
+/**
+ * An id from a title: lowercase words joined by dashes, or a short hash of the content. The status
+ * card's id is kept for iris_status, so a card titled "Thread status" gets its own.
+ */
 export function pinId(title: string, content: string): string {
   const slug = title
     .toLowerCase()
@@ -88,7 +91,7 @@ export function pinId(title: string, content: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 40)
     .replace(/-+$/, "");
-  if (slug && ID.test(slug)) return slug;
+  if (slug && ID.test(slug)) return slug === STATUS_PIN_ID ? `${slug}-card` : slug;
   let h = 0x811c9dc5;
   for (let i = 0; i < content.length; i++) h = Math.imul(h ^ content.charCodeAt(i), 0x01000193);
   return `card-${(h >>> 0).toString(36)}`;

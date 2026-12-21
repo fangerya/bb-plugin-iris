@@ -138,7 +138,7 @@ export function mergeStatus(prev: StatusPart | undefined, input: StatusInput, no
   const eta = input.done ? undefined : keep(input.eta, prev?.eta, MAX_ETA);
   const basis = input.done || eta === undefined ? undefined : keep(input.basis, input.eta !== undefined && input.basis === undefined ? undefined : prev?.basis, MAX_BASIS);
   const note = keep(input.note, prev?.note, MAX_NOTE);
-  if (!steps.length && !eta && !note) return { ok: false, error: "give at least steps, an eta or a note" };
+  if (!steps.length && !eta && !note) return { ok: false, error: input.done ? "done marks the steps done, and this card has none: give a note saying what finished" : "give at least steps, an eta or a note" };
   return { ok: true, part: { steps, ...(eta ? { eta } : {}), ...(basis ? { basis } : {}), ...(note ? { note } : {}), at: now } };
 }
 
@@ -271,7 +271,8 @@ export function readWaiting(v: unknown): WaitingItem[] {
       since: readTime(r.since),
       own: r.own === true,
     }))
-    .sort((a, b) => Number(b.own) - Number(a.own) || (a.since ?? 0) - (b.since ?? 0))
+    // Oldest first; an item without a time goes after the dated ones.
+    .sort((a, b) => Number(b.own) - Number(a.own) || (a.since ?? Infinity) - (b.since ?? Infinity))
     .map(({ own: _own, ...item }) => item);
 }
 
@@ -307,9 +308,9 @@ export interface LoadErrors {
 export function readStatus(p: StatusProps, now: number, errors: LoadErrors = {}): StatusModel {
   const problems: string[] = [];
   const t = p.thread === undefined || p.thread === null ? null : rec(p.thread);
-  if (errors.thread) problems.push(`This thread's state: ${errors.thread}`);
+  if (errors.thread) problems.push(`this thread's state: ${errors.thread}`);
   const subthreads = readSubthreads(p.threads);
-  if (errors.threads) problems.push(`Subthreads: ${errors.threads}`);
+  if (errors.threads) problems.push(`subthreads: ${errors.threads}`);
   const steps = readSteps(p.steps);
   const eta = readEta(p.eta);
   const own = t ? threadState(t) : null;
@@ -364,19 +365,17 @@ export function readStatus(p: StatusProps, now: number, errors: LoadErrors = {})
     note: str(p.note),
     updated,
     age: ageText(updated, now),
-    stale: hasPart && updated !== null && own === "working" && now - updated > staleMin * 60_000,
+    // A finished list isn't out of date, however long the thread works on after it.
+    stale: hasPart && updated !== null && own === "working" && !allDone && now - updated > staleMin * 60_000,
     problems,
   };
 }
 
-/** The one-line form: state, the step, the ETA and what waits, for the thread header row. */
+/** The one-line form after the state: the step, the ETA, what waits and what works, for the header row. */
 export function statusLine(m: StatusModel): string {
-  const parts: string[] = [STATE_LABEL[m.state]];
-  if (m.currentIndex >= 0) parts.push(`step ${m.currentIndex + 1} of ${m.steps.length}: ${m.steps[m.currentIndex].label}`);
-  else if (m.steps.length) parts.push(`${m.done} of ${m.steps.length} steps done`);
-  if (m.eta && m.state !== "done") parts.push(`ETA ${m.eta}`);
-  if (m.waiting.length && m.state === "waiting") parts.push(m.waiting.length === 1 ? "1 thing waiting on you" : `${m.waiting.length} things waiting on you`);
-  return parts.join(", ");
+  const step = m.currentIndex >= 0 ? `Step ${m.currentIndex + 1} of ${m.steps.length}: ${m.steps[m.currentIndex].label}` : m.steps.length ? `${m.done} of ${m.steps.length} steps done` : null;
+  const working = m.rollup.working ? `${m.rollup.working} ${m.rollup.working === 1 ? "subthread" : "subthreads"} working` : null;
+  return [step, m.eta && m.state !== "done" ? `ETA ${m.eta}` : null, m.waiting.length ? `${m.waiting.length} waiting on you` : null, working].filter(Boolean).join(", ");
 }
 
 /** The subthread roll-up in words: "3 working, 1 waiting on you, 1 failed, 2 idle". */

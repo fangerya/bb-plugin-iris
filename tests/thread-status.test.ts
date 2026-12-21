@@ -7,7 +7,6 @@ import { createBbSource } from "../bb-source";
 import { check } from "../core/check";
 import { normalizePins, pinUpdatedAt, type Pin } from "../core/pins";
 import { CardRuntime, compile } from "../core/program";
-import { parseExpression } from "../core/parse";
 import {
   STALE_AFTER_MIN,
   STATUS_PIN_ID,
@@ -89,6 +88,13 @@ describe("mergeStatus (iris_status)", () => {
     expect(r.ok && states(r.part)).toEqual(["done", "current", "next", "next"]);
   });
 
+  it("asks for a note when done has no steps to mark", () => {
+    const first = mergeStatus(undefined, { eta: "10 min" }, NOW);
+    if (!first.ok) throw new Error(first.error);
+    expect(mergeStatus(first.part, { done: true }, NOW)).toEqual({ ok: false, error: "done marks the steps done, and this card has none: give a note saying what finished" });
+    expect(mergeStatus(first.part, { done: true, note: "Shipped" }, NOW)).toMatchObject({ ok: true, part: { steps: [], note: "Shipped" } });
+  });
+
   it("keeps what an update leaves out, and moves on by name", () => {
     const first = mergeStatus(undefined, { steps: ["Read", "Build", "Test"], current: 1, eta: "30 min", basis: "a guess", note: "Starting" }, NOW);
     if (!first.ok) throw new Error(first.error);
@@ -161,14 +167,16 @@ describe("the card source iris_status writes", () => {
     const program = compile(source);
     expect(program.error).toBeFalsy();
     const rt = new CardRuntime(program);
-    const node = program.nodes.find((n) => n.kind === "element") as unknown as { props: Record<string, { expr?: unknown; value?: unknown }> };
-    expect(node).toBeTruthy();
-    // Each prop's expression reads back as the JSON that was written.
-    const read = (expr: string) => {
-      rt.interp.steps = 0;
-      return rt.interp.eval(parseExpression(expr), rt.globals);
-    };
-    expect(read(JSON.stringify(part.steps))).toEqual(part.steps);
+    // One element, and each of its props evaluates back to exactly the value that was written.
+    const elements = program.nodes.filter((n) => n.kind === "element") as unknown as { name: string; attrs: { name: string; value: unknown }[] }[];
+    expect(elements.map((e) => e.name)).toEqual(["ThreadStatus"]);
+    const props = Object.fromEntries(
+      elements[0].attrs.map((a) => {
+        rt.interp.steps = 0;
+        return [a.name, rt.interp.eval(a.value as Parameters<typeof rt.interp.eval>[0], rt.globals)];
+      }),
+    );
+    expect(props).toEqual({ steps: part.steps, eta: { text: "about 20 min", basis: "the first step took 12 min" }, note: part.note, updated: NOW });
     expect(source).toContain(`eta={${JSON.stringify({ text: "about 20 min", basis: "the first step took 12 min" })}}`);
     expect(source).toContain(`updated={${NOW}}`);
     expect(source).not.toContain("compact");
@@ -210,8 +218,9 @@ describe("bb's part", () => {
     expect(readSubthreads("nope")).toEqual([]);
   });
 
-  it("puts this thread's own waiting items first, then the oldest", () => {
+  it("puts this thread's own waiting items first, then the oldest, then undated ones", () => {
     const items = readWaiting([
+      { threadId: "k3", threadTitle: "Kid 3", own: false, kind: "input", title: null, since: null },
       { threadId: "k", threadTitle: "Kid", own: false, kind: "approval", title: "Run x", since: NOW - 2 * MIN },
       { threadId: "k2", threadTitle: "Kid 2", own: false, kind: "weird", title: null, since: NOW - 9 * MIN },
       { threadId: "me", threadTitle: "ignored", own: true, kind: "question", title: "Which?", since: NOW - MIN },
@@ -220,6 +229,7 @@ describe("bb's part", () => {
       ["me", null, "question"],
       ["k2", "Kid 2", "input"],
       ["k", "Kid", "approval"],
+      ["k3", "Kid 3", "input"],
     ]);
   });
 
@@ -227,6 +237,11 @@ describe("bb's part", () => {
     const m = readStatus({ thread: thread("active"), threads: [kid("a", "active")], waiting: [], steps, eta: "about 20 min", note: "n", updated: NOW - 3 * MIN }, NOW);
     expect(m).toMatchObject({ state: "working", context: { used: 412_000, window: 1_000_000, percent: 41.2 }, cost: { amount: 4.82, currency: "USD" }, done: 1, currentIndex: 1, eta: "about 20 min", note: "n", age: "3 min ago", stale: false });
     expect(m.rollup).toEqual({ working: 1, waiting: 0, failed: 0, idle: 0, total: 1 });
+  });
+
+  it("never marks a finished list stale", () => {
+    const finished = [{ label: "A", state: "done" }, { label: "B", state: "skipped" }];
+    expect(readStatus({ thread: thread("active"), steps: finished, updated: NOW - 3 * STALE_AFTER_MIN * MIN }, NOW).stale).toBe(false);
   });
 
   it("turns stale only when the agent's part is old while the thread works", () => {
@@ -278,13 +293,13 @@ describe("bb's part", () => {
 
   it("says what it couldn't read, and reads nothing it wasn't given", () => {
     const m = readStatus({}, NOW, { thread: "this thread isn't available", threads: "bb is restarting" });
-    expect(m.problems).toEqual(["This thread's state: this thread isn't available", "Subthreads: bb is restarting"]);
+    expect(m.problems).toEqual(["this thread's state: this thread isn't available", "subthreads: bb is restarting"]);
     expect(m).toMatchObject({ state: "idle", context: null, cost: null, age: "", stale: false, threadState: null });
   });
 
   it("sums it up in one line and a roll-up", () => {
     const m = readStatus({ thread: thread("idle", true), threads: [kid("a", "active"), kid("b", "idle", true), kid("c", "error"), kid("d", "idle")], steps, eta: "20 min" }, NOW);
-    expect(statusLine(m)).toBe("Waiting on you, step 2 of 3: B, ETA 20 min, 2 things waiting on you");
+    expect(statusLine(m)).toBe("Step 2 of 3: B, ETA 20 min, 2 waiting on you, 1 subthread working");
     expect(rollupText(m.rollup)).toBe("1 working, 1 waiting on you, 1 failed, 1 idle");
   });
 });
@@ -366,6 +381,23 @@ describe("bb:waiting", () => {
     expect(await source.read("thr_a", "bb:waiting")).toEqual({ ok: true, value: [{ threadId: "thr_b", threadTitle: "Kid B", own: false, kind: "input", title: null, since: NOW - 2 * MIN }] });
   });
 
+  it("still shows this thread waiting when its interactions can't be listed", async () => {
+    const { fake, source } = setup();
+    fake.override("threads.get", async () => ({ id: "thr_a", projectId: "prj_1", deletedAt: null, hasPendingInteraction: true, updatedAt: NOW - MIN }));
+    fake.override("threads.list", async () => []);
+    fake.override("threads.interactionsList", async () => {
+      throw new Error("bb is restarting");
+    });
+    expect(await source.read("thr_a", "bb:waiting")).toEqual({ ok: true, value: [{ threadId: "thr_a", threadTitle: null, own: true, kind: "input", title: null, since: NOW - MIN }] });
+  });
+
+  it("shares one read of the thread and its subthreads with bb:thread and bb:threads", async () => {
+    const { fake, source } = setup();
+    fake.override("threads.list", async () => []);
+    await Promise.all([source.read("thr_a", "bb:thread"), source.read("thr_a", "bb:threads"), source.read("thr_a", "bb:waiting")]);
+    expect(fake.calls.filter((c) => c.method === "threads.get").length).toBe(1);
+  });
+
   it("needs a thread", async () => {
     const { source } = setup();
     expect(await source.read(null, "bb:waiting")).toMatchObject({ ok: false });
@@ -421,6 +453,27 @@ describe("iris_status", () => {
     expect((await call({ clear: true })).content[0].text).toBe("Unpinned the status card.");
     expect(await pinsNow()).toEqual([]);
     expect((await call({ clear: true })).content[0].text).toBe("No status card is pinned here.");
+  });
+
+  it("never loses a field when two updates run at once", async () => {
+    const { call, pinsNow } = await start();
+    await Promise.all([call({ steps: ["A", "B"], current: 2 }), call({ note: "Halfway" }), call({ eta: "5 min" })]);
+    const status = (await pinsNow())[0].status;
+    expect(status && states(status)).toEqual(["done", "current"]);
+    expect(status).toMatchObject({ note: "Halfway", eta: "5 min" });
+  });
+
+  it("keeps its id apart from other cards", async () => {
+    const { call, fake, pinsNow } = await start();
+    const pin = (input: unknown) => fake.tools.get("iris_pin")?.execute(input, { threadId: "thr_a" }) as Promise<{ content: { text: string }[]; isError?: boolean }>;
+    // A card titled like it gets its own id, and iris_pin can't take the status card's.
+    expect((await pin({ source: `<Card title="Thread status"><Text>x</Text></Card>` })).content[0].text).toContain("(id thread-status-card)");
+    const taken = await pin({ source: `<Card><Text>x</Text></Card>`, id: STATUS_PIN_ID });
+    expect(taken.isError).toBe(true);
+    expect(taken.content[0].text).toContain("iris_status");
+    // clear leaves the other card alone.
+    expect((await call({ clear: true })).content[0].text).toBe("No status card is pinned here.");
+    expect((await pinsNow()).map((p) => p.id)).toEqual(["thread-status-card"]);
   });
 
   it("refuses a sixth pin like iris_pin does", async () => {

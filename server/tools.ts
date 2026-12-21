@@ -200,8 +200,7 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
     execute: validated(STATUS_PARAMS, async ({ clear, ...input }, ctx) => {
       if (!inThread(ctx)) return noThread("iris_status");
       if (clear) {
-        const r = await pins.unpinCards(ctx.threadId, STATUS_PIN_ID, false);
-        return text(r.ok ? "Unpinned the status card." : "No status card is pinned here.");
+        return text((await pins.clearStatus(ctx.threadId)) ? "Unpinned the status card." : "No status card is pinned here.");
       }
       const r = await pins.setStatus(ctx.threadId, input);
       if (!r.ok) return text(r.error, true);

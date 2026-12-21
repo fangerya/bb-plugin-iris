@@ -17,6 +17,7 @@ const MAX_THREADS = 60;
 const MAX_USAGE_THREADS = 30;
 /** Subthreads whose pending interactions bb:waiting reads; only those bb marks as waiting are asked. */
 const MAX_WAITING_THREADS = 20;
+const SHARE_MS = 1000;
 
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -73,10 +74,28 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     return str(runtime.status) ?? str(row.status) ?? "unknown";
   };
 
-  async function ownThread(threadId: string): Promise<Record<string, unknown> | null> {
-    const row = asRecord(await sdk.threads.get({ threadId }));
-    return row.id && row.deletedAt == null ? row : null;
+  // bb:thread, bb:threads and bb:waiting each read the thread, and a status card reads all three
+  // at once: reads within a second share one call.
+  const recent = new Map<string, { at: number; value: Promise<unknown> }>();
+  function shared<T>(key: string, read: () => Promise<T>): Promise<T> {
+    const hit = recent.get(key);
+    if (hit && Date.now() - hit.at < SHARE_MS) return hit.value as Promise<T>;
+    const value = read();
+    recent.set(key, { at: Date.now(), value });
+    value.catch(() => recent.delete(key));
+    if (recent.size > 200) for (const [k, v] of recent) if (Date.now() - v.at >= SHARE_MS) recent.delete(k);
+    return value;
   }
+
+  function ownThread(threadId: string): Promise<Record<string, unknown> | null> {
+    return shared(`thread:${threadId}`, async () => {
+      const row = asRecord(await sdk.threads.get({ threadId }));
+      return row.id && row.deletedAt == null ? row : null;
+    });
+  }
+
+  /** The threads this thread started, shared by bb:threads and bb:waiting. */
+  const childThreads = (threadId: string) => shared(`children:${threadId}`, async () => (await sdk.threads.list({ parentThreadId: threadId, limit: MAX_THREADS })) as unknown[]);
 
   async function thread(threadId: string): Promise<Answer> {
     const row = await ownThread(threadId);
@@ -101,7 +120,7 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     const projectId = own ? str(own.projectId) : null;
     // Never wider than this thread's project: without one, there is nothing to list.
     if (!projectId) return { ok: false, error: "this thread's project isn't available" };
-    const rows = (query.scope === "project" ? await sdk.threads.list({ projectId, hasParent: false, archived: false, limit: MAX_THREADS }) : await sdk.threads.list({ parentThreadId: threadId, limit: MAX_THREADS })) as unknown[];
+    const rows = (query.scope === "project" ? await sdk.threads.list({ projectId, hasParent: false, archived: false, limit: MAX_THREADS }) : await childThreads(threadId));
     const list = rows.map(asRecord).filter((r) => r.deletedAt == null && r.projectId === projectId);
     const out = list.map((r) => ({
       id: str(r.id),
@@ -139,13 +158,15 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     const own = await ownThread(threadId);
     if (!own) return { ok: false, error: "this thread isn't available" };
     const projectId = str(own.projectId);
-    const kids = ((await sdk.threads.list({ parentThreadId: threadId, limit: MAX_THREADS }).catch(() => [])) as unknown[])
+    const kids = (await childThreads(threadId).catch((): unknown[] => []))
       .map(asRecord)
       .filter((r) => r.deletedAt == null && r.archivedAt == null && r.projectId === projectId && r.hasPendingInteraction === true && str(r.id))
       .slice(0, MAX_WAITING_THREADS);
     const [mine, ...theirs] = await Promise.all([own.hasPendingInteraction === false ? Promise.resolve([]) : pendingOf(threadId), ...kids.map((k) => pendingOf(String(k.id)))]);
     const out: unknown[] = [];
     for (const item of mine) if (item) out.push({ threadId, threadTitle: null, own: true, ...item });
+    // bb marks this thread as waiting but its interactions couldn't be listed: still one row.
+    if (own.hasPendingInteraction === true && !out.length) out.push({ threadId, threadTitle: null, own: true, kind: "input", title: null, since: num(own.updatedAt) });
     kids.forEach((k, n) => {
       const title = str(k.title) ?? str(k.titleFallback) ?? "";
       const items = theirs[n].filter((x): x is NonNullable<typeof x> => x !== null);

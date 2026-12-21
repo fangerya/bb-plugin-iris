@@ -83,6 +83,7 @@ export function createPins(deps: { bb: BbPluginApi; files: Files; checks: Checks
   async function pinCard(threadId: string, input: PinInput): Promise<PinResult> {
     if (Boolean(input.source) === Boolean(input.file)) return { ok: false, error: "give the card's source or a file holding it, not both" };
     if (input.id !== undefined && !validPinId(input.id)) return { ok: false, error: `"${input.id}" can't be a pin id: use lowercase letters, digits and dashes` };
+    if (input.id === STATUS_PIN_ID && !input.status) return { ok: false, error: `"${STATUS_PIN_ID}" is the status card's id: update it with iris_status` };
     if (input.alert) {
       const bad = input.alert.when.length > MAX_ALERT_WHEN ? `longer than ${MAX_ALERT_WHEN} characters` : alertSyntaxError(input.alert.when);
       if (bad) return { ok: false, error: `the alert condition "${input.alert.when}" doesn't parse: ${bad}` };
@@ -311,15 +312,44 @@ export function createPins(deps: { bb: BbPluginApi; files: Files; checks: Checks
    * iris_status: the thread's status card, pinned if it isn't, with the agent's part merged into what
    * was set before. Its source is written from that part; bb's own part loads live in the card.
    */
-  async function setStatus(threadId: string, input: StatusInput): Promise<PinResult & { part?: StatusPart }> {
-    const before = (await readPins(threadId)).find((p) => p.id === STATUS_PIN_ID);
-    const merged = mergeStatus(before?.status, input, now());
-    if (!merged.ok) return merged;
-    const r = await pinCard(threadId, { id: STATUS_PIN_ID, title: STATUS_PIN_TITLE, source: statusSource(merged.part), by: "agent", status: merged.part });
-    return r.ok ? { ...r, part: merged.part } : r;
+  /**
+   * Reads, merges and writes the status pin under the thread's pin lock, so two updates at once
+   * never lose one another's fields. The card is generated, so only its syntax is checked.
+   */
+  function setStatus(threadId: string, input: StatusInput): Promise<PinResult & { part?: StatusPart }> {
+    return withPins(threadId, async () => {
+      const pins = await readPins(threadId);
+      const before = pins.find((p) => p.id === STATUS_PIN_ID);
+      if (before && !before.status) return { ok: false, error: `a card pinned as "${STATUS_PIN_ID}" isn't a status card; unpin it first` };
+      const merged = mergeStatus(before?.status, input, now());
+      if (!merged.ok) return merged;
+      const source = statusSource(merged.part);
+      const own = checks.gate(source);
+      if (!own.report.ok) return { ok: false, error: formatReport(own.report) };
+      const pin: Pin = { id: STATUS_PIN_ID, title: STATUS_PIN_TITLE, source, by: "agent", at: now(), status: merged.part };
+      const change = upsertPin(pins, pin);
+      if (!change.ok) return { ok: false, error: change.error };
+      try {
+        await writePins(threadId, change.pins);
+      } catch (e) {
+        if (e instanceof PinsTooLarge) return { ok: false, error: e.message };
+        throw e;
+      }
+      return { ok: true, pin, replaced: change.replaced, report: "", part: merged.part };
+    });
   }
 
-  return { readPins, writePins, pinCard, setStatus, ackAlerts, unpinCards, allPins, checkThreadAlerts, alertRound, startAlerts, alertingThreads: () => alertIndex.threadIds() };
+  /** Unpins the status card, and only a status card. */
+  function clearStatus(threadId: string): Promise<boolean> {
+    return withPins(threadId, async () => {
+      const pins = await readPins(threadId);
+      if (!pins.some((p) => p.id === STATUS_PIN_ID && p.status)) return false;
+      await writePins(threadId, pins.filter((p) => p.id !== STATUS_PIN_ID));
+      return true;
+    });
+  }
+
+  return { readPins, writePins, pinCard, setStatus, clearStatus, ackAlerts, unpinCards, allPins, checkThreadAlerts, alertRound, startAlerts, alertingThreads: () => alertIndex.threadIds() };
 }
 
 export type Pins = ReturnType<typeof createPins>;
