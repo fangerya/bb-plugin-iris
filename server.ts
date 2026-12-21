@@ -53,6 +53,12 @@ export default async function plugin(bb: BbPluginApi) {
       description: "Plugin ids, comma-separated, whose threads don't learn Iris (helper threads no person reads). Empty: every plugin's threads may learn it.",
       default: "",
     },
+    statusRow: {
+      type: "boolean",
+      label: "Status line under the thread header",
+      description: "On: a thread whose agent set a status card (iris_status) shows it in one line under the thread's header: state, current step, ETA, what waits on you and the age. Off: the card shows only with the pinned cards.",
+      default: false,
+    },
     webLookups: {
       type: "boolean",
       label: "Web lookups",

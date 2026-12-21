@@ -20,9 +20,11 @@ describe("agent tools", () => {
     const { fake } = await start();
     const size = (t: { name: string; description: string; parameters: unknown }) => JSON.stringify({ name: t.name, description: t.description, inputSchema: t.parameters }).length;
     const all = [...fake.tools.values()];
-    expect(all.map((t) => t.name).sort()).toEqual(["iris_ask", "iris_card_set", "iris_cards", "iris_check", "iris_docs", "iris_examples", "iris_pin", "iris_pins", "iris_unpin"]);
+    expect(all.map((t) => t.name).sort()).toEqual(["iris_ask", "iris_card_set", "iris_cards", "iris_check", "iris_docs", "iris_examples", "iris_pin", "iris_pins", "iris_status", "iris_unpin"]);
     // 5,765 bytes before; bounds and enums are checked when a tool runs, not sent with it.
-    expect(all.reduce((n, t) => n + size(t), 0)).toBeLessThan(3_150);
+    // iris_status added about 550 bytes, the least a tool with seven fields takes.
+    expect(all.reduce((n, t) => n + size(t), 0)).toBeLessThan(3_600);
+    expect(size(fake.tools.get("iris_status") as never)).toBeLessThan(560);
     expect(size(fake.tools.get("iris_pin") as never)).toBeLessThan(620);
     expect(JSON.stringify(fake.tools.get("iris_examples")?.parameters)).not.toContain("enum");
     for (const t of all) expect(JSON.stringify(t.parameters), t.name).not.toMatch(/"(minLength|maxLength|minItems|maxItems)"/);

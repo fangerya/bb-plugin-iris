@@ -10,6 +10,7 @@ import { alertSyntaxError, checkAlert } from "../core/pin-alerts";
 import { MAX_ALERT_WHEN, MAX_PINS, MAX_PIN_SOURCE, type Pin, cardFromFile, cardTitle, pinId, removePin, upsertPin, validPinId } from "../core/pins";
 import { CardRuntime, compile, type LoadResult } from "../core/program";
 import { docsFor, docsSearch, exampleFamilies, examplesForGroups } from "../core/prompt";
+import { STATUS_PIN_ID, STATUS_PIN_TITLE, mergeStatus, statusReply, statusSource, type StatusInput } from "../core/thread-status";
 import { type ThreadFixtures, checkWithFiles, fixtureFile, isReactApp, preloadFor, reactReport } from "./fixtures";
 
 const families = exampleFamilies();
@@ -43,6 +44,23 @@ export const TOOLS = [
         id: { type: "string", description: "a-z, 0-9, dashes" },
         alert_when: { type: "string", description: 'Iris expr, e.g. build.state == "failed"' },
         alert_message: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "iris_status",
+    description: "Pins or updates this thread's live status card: your steps, ETA and note; bb's part refreshes itself. Omitted fields keep their value.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        steps: { type: "array", description: "Names or {label, state}" },
+        current: { type: ["integer", "string"], description: "1-based or name" },
+        done: { type: "boolean" },
+        eta: { type: "string" },
+        basis: { type: "string", description: "What the ETA rests on" },
+        note: { type: "string" },
+        clear: { type: "boolean" },
       },
       additionalProperties: false,
     },
@@ -95,6 +113,7 @@ const RUNTIME_SCHEMAS: Record<string, Schema> = {
   iris_ask: { type: "object", properties: { title: { type: "string", minLength: 1, maxLength: 120 }, source: { type: "string", maxLength: 100_000 }, html: { type: "string", maxLength: 400_000 }, react: { type: "string", maxLength: 200_000 }, timeoutMinutes: { type: "integer", minimum: 1, maximum: 10_080 } }, required: ["title"], additionalProperties: false },
   iris_pin: { type: "object", properties: { source: { type: "string", minLength: 1, maxLength: 100_000 }, file: { type: "string", minLength: 1, maxLength: 2000 }, title: { type: "string", minLength: 1, maxLength: 120 }, id: { type: "string", minLength: 1, maxLength: 40 }, alert_when: { type: "string", minLength: 1, maxLength: 500 }, alert_message: { type: "string", minLength: 1, maxLength: 200 } }, additionalProperties: false },
   iris_unpin: { type: "object", properties: { id: { type: "string", minLength: 1, maxLength: 40 }, all: { type: "boolean" } }, additionalProperties: false },
+  iris_status: { type: "object", properties: { steps: { type: "array", maxItems: 20, items: { type: ["string", "object"] } }, current: { type: ["integer", "string"], minimum: 1, maximum: 20, minLength: 1, maxLength: 240 }, done: { type: "boolean" }, eta: { type: "string", maxLength: 120 }, basis: { type: "string", maxLength: 320 }, note: { type: "string", maxLength: 560 }, clear: { type: "boolean" } }, additionalProperties: false },
   iris_card_set: { type: "object", properties: { card: { type: ["string", "integer"], minLength: 1, maxLength: 200, minimum: 1 }, values: { type: "object", additionalProperties: true } }, required: ["card", "values"], additionalProperties: false },
 };
 
@@ -166,7 +185,7 @@ export function createTools(thread: ThreadFixtures, set: ToolSet = "full") {
   }
 
   const pinList = () =>
-    pins.length ? pins.map((p) => `- ${p.id}: "${p.title}", ${p.file ? `follows ${p.file}` : "card source"}, pinned by ${p.by === "agent" ? "the agent" : "the person"}${p.alert ? `, alerts when ${p.alert.when}` : ""}`).join("\n") : "No pinned cards in this thread.";
+    pins.length ? pins.map((p) => `- ${p.id}: "${p.title}", ${p.status ? "the status card (iris_status)" : p.file ? `follows ${p.file}` : "card source"}, pinned by ${p.by === "agent" ? "the agent" : "the person"}${p.alert ? `, alerts when ${p.alert.when}` : ""}`).join("\n") : "No pinned cards in this thread.";
   const cardList = () =>
     cards.length ? cards.map((c) => `#${c.n} (id ${c.card.message}#${c.card.index}) "${c.card.title}" (${c.card.language})${Object.keys(c.inputs).length ? `: ${JSON.stringify(c.inputs)}` : ": nothing set"}`).join("\n") : "No Iris cards in this thread yet.";
 
@@ -275,6 +294,19 @@ export function createTools(thread: ThreadFixtures, set: ToolSet = "full") {
       if (!change.ok) return { text: `No pin "${id}" here.\n${pinList()}`, isError: true };
       pins = change.pins;
       return { text: `Unpinned ${id}.` };
+    }
+    if (name === "iris_status") {
+      if (args.clear === true) {
+        const change = removePin(pins, STATUS_PIN_ID);
+        pins = change.pins;
+        return { text: change.ok ? "Unpinned the status card." : "No status card is pinned here." };
+      }
+      const merged = mergeStatus(pins.find((p) => p.id === STATUS_PIN_ID)?.status, args as StatusInput, Date.now());
+      if (!merged.ok) return { text: merged.error, isError: true };
+      const change = upsertPin(pins, { id: STATUS_PIN_ID, title: STATUS_PIN_TITLE, source: statusSource(merged.part), by: "agent", at: Date.now(), status: merged.part });
+      if (!change.ok) return { text: change.error, isError: true };
+      pins = change.pins;
+      return { text: statusReply(change.replaced, merged.part, pins.length, MAX_PINS) };
     }
     if (name === "iris_pins") return { text: pinList() };
     if (name === "iris_cards") return { text: cardList() };

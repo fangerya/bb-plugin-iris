@@ -140,5 +140,6 @@ export const EnvironmentsView = lazyView("live", "Environments", { height: 180 }
 export const PipelineView = lazyView("live", "Pipeline", { height: 220 });
 export const PullRequestView = lazyView("live", "PullRequest", { height: 200 });
 export const ThreadsView = lazyView("live", "Threads", { height: 200 });
+export const ThreadStatusView = lazyView("status", "ThreadStatus", { height: 160 });
 export const LiveLogView = lazyView("livecards", "LiveLog", { height: 240 });
 export const LiveProgressView = lazyView("livecards", "LiveProgress", { height: 120 });

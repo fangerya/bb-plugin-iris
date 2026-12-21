@@ -17,6 +17,7 @@ export interface BbSourceSpec {
 export const BB_SOURCES: readonly BbSourceSpec[] = [
   { name: "thread", thread: true, summary: "this thread: {id, title, status, waitingOnYou, queued, context: {used, window, percent, model, categories: [{label, tokens}]}, cost: {amount, currency} | null}" },
   { name: "threads", thread: true, summary: "threads this thread started (scope=project: the project's top-level threads; usage=1 adds context and cost): [{id, title, status, waitingOnYou, queuedWork: none|waiting|failed, updatedAt, branch, context?, cost?}]" },
+  { name: "waiting", thread: true, summary: "what waits on the person in this thread and the threads it started: [{threadId, threadTitle, own, kind: question|approval|plan|input, title, since}], this thread's own first" },
   { name: "usage", thread: false, summary: "plan usage windows per provider: [{provider, plan, label, usedPercent, resetsAt, spentUsd, limitUsd}]" },
   { name: "commits", thread: true, summary: "this branch's commits since its base: {branch, base, ahead, behind, commits: [{sha, subject, author, at}]}" },
   { name: "pr", thread: true, summary: "this branch's pull request: {number, title, url, state, draft, checks: {state, passed, failed, pending}, review, mergeable}" },

@@ -131,6 +131,15 @@ export function fakeBb(opts: { pluginId?: string; settings?: Record<string, unkn
         get(g, method: string) {
           if (method === "events") return { list: async (args: unknown) => (calls.push({ method: "threads.events.list", args }), []) };
           if (method === "queuedMessages") return { list: async () => [] };
+          // threads.interactions.list, replaceable with override("threads.interactionsList", fn).
+          if (method === "interactions")
+            return {
+              list: async (args: unknown) => {
+                calls.push({ method: "threads.interactions.list", args });
+                const fn = g.interactionsList;
+                return fn ? fn(args as never) : [];
+              },
+            };
           const fn = g[method];
           return (args: unknown) => {
             calls.push({ method: `${area}.${method}`, args });

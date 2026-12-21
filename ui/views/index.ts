@@ -8,7 +8,7 @@ import { BenchmarkView, CoverageView, DeltaView, FindingsView, TestsView } from 
 import { BoardView, CalendarView, DecisionView, EstimateView, PlanView, RoadmapView, StatusView, StepsView, TimelineView } from "./planning";
 import { ButtonView, ChecklistView, ColorInputView, DateInputView, InputView, RadioView, RatingView, SegmentedView, SelectView, SliderView, StepperView, TextAreaView, ToggleView } from "./inputs";
 import { ChoicesView, FollowUpsView, SubmitView } from "./pickers";
-import { AcceptanceView, AnnotateView, ChangesView, CommitsView, CompareView, DataGridView, DeviceFrameView, EnvironmentsView, FunctionPlotView, GalleryView, GraphView, HotspotsView, LiveLogView, LiveProgressView, MapView, MathView, PhotoSearchView, PipelineView, ProvenanceView, PullRequestView, SwatchesView, ThreadsView, TypeSpecimenView } from "./lazy";
+import { AcceptanceView, AnnotateView, ChangesView, CommitsView, CompareView, DataGridView, DeviceFrameView, EnvironmentsView, FunctionPlotView, GalleryView, GraphView, HotspotsView, LiveLogView, LiveProgressView, MapView, MathView, PhotoSearchView, PipelineView, ProvenanceView, PullRequestView, SwatchesView, ThreadStatusView, ThreadsView, TypeSpecimenView } from "./lazy";
 import { FlashcardsView, QuizView, SceneView, ShaderView, TimerView, WalkthroughView } from "./lazy";
 import { ErDiagramView, HttpExchangeView, QueryPlanView, SheetView, WaterfallView } from "./lazy";
 import { CodeTourView, DevServersView, RedlineView, TerminalReplayView } from "./lazy";
@@ -32,7 +32,7 @@ export const VIEWS: Record<string, View> = {
   Code: CodeView, Snippet: SnippetView, Diff: DiffView, Logs: LogsView, StackTrace: StackTraceView,
   Tests: TestsView, Findings: FindingsView, Coverage: CoverageView, Benchmark: BenchmarkView, Delta: DeltaView,
   Acceptance: AcceptanceView, Compare: CompareView, Provenance: ProvenanceView,
-  Changes: ChangesView, Commits: CommitsView, PullRequest: PullRequestView, Environments: EnvironmentsView, Threads: ThreadsView, Pipeline: PipelineView,
+  Changes: ChangesView, Commits: CommitsView, PullRequest: PullRequestView, Environments: EnvironmentsView, Threads: ThreadsView, ThreadStatus: ThreadStatusView, Pipeline: PipelineView,
   Plan: PlanView, Steps: StepsView, Timeline: TimelineView, Decision: DecisionView, Board: BoardView, Roadmap: RoadmapView, Estimate: EstimateView, Calendar: CalendarView, Status: StatusView,
   Slider: SliderView, Stepper: StepperView, Toggle: ToggleView, Segmented: SegmentedView, Select: SelectView, Radio: RadioView, Checklist: ChecklistView,
   Input: InputView, TextArea: TextAreaView, DateInput: DateInputView, Rating: RatingView, Button: ButtonView,

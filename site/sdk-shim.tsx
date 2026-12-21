@@ -46,6 +46,7 @@ const SAMPLE_BB: Record<string, unknown> = {
     { id: "thr_b", title: "Onboarding: permissions step", status: "active", waitingOnYou: false, queuedWork: "none", updatedAt: now - 15_000, branch: "onboarding-permissions" },
     { id: "thr_c", title: "Review: onboarding copy", status: "idle", waitingOnYou: true, queuedWork: "waiting", updatedAt: now - 600_000, branch: null },
   ],
+  waiting: [{ threadId: "thr_c", threadTitle: "Review: onboarding copy", own: false, kind: "question", title: "Keep the short welcome line or the long one?", since: now - 600_000 }],
   usage: [
     { provider: "claude-code", plan: "Max", label: "Current session", usedPercent: 38, resetsAt: new Date(now + 3 * 3_600_000).toISOString(), spentUsd: null, limitUsd: null },
     { provider: "claude-code", plan: "Max", label: "Weekly limit", usedPercent: 61, resetsAt: new Date(now + 4 * 86_400_000).toISOString(), spentUsd: null, limitUsd: null },
@@ -126,6 +127,11 @@ export function useSdk() {
 
 /** The site gets no realtime signals from bb: handlers never run. */
 export function useRealtime(_channel: string, _handler: (payload: unknown) => void) {}
+
+/** The site has no plugin settings: every setting reads as unset, so defaults apply. */
+export function useSettings() {
+  return { values: undefined as Record<string, string | number | boolean> | undefined, isLoading: false };
+}
 
 export function experimental_useRpcKeyedQuery(_options: unknown) {
   return { data: undefined as Record<string, unknown> | undefined };

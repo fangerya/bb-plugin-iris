@@ -24,9 +24,11 @@ export function shortHash(text: string): string {
 export interface FileCardState {
   source: string | null;
   error: string | null;
+  /** When the file last changed, ms since the epoch, when bb says. */
+  modifiedAt?: number | null;
 }
 
-type FileRead = { ok: true; value: unknown } | { ok: false; error: string };
+type FileRead = { ok: true; value: unknown; modifiedAt?: number } | { ok: false; error: string };
 type Rpc = ReturnType<typeof useRpc<RpcContract>>;
 
 /**
@@ -45,7 +47,7 @@ export function sharedFileRead(rpc: Pick<Rpc, "call">, threadId: string, file: s
   entry.read = rpc
     .call("load_file", { threadId, path: file, raw: true })
     .then(
-      (r): FileRead => (r.ok ? ("value" in r ? { ok: true, value: r.value } : { ok: false, error: "no content" }) : { ok: false, error: r.error }),
+      (r): FileRead => (r.ok ? ("value" in r ? { ok: true, value: r.value, ...(typeof r.modifiedAt === "number" ? { modifiedAt: r.modifiedAt } : {}) } : { ok: false, error: "no content" }) : { ok: false, error: r.error }),
       (e: unknown): FileRead => ({ ok: false, error: e instanceof Error ? e.message : String(e) }),
     )
     .finally(() => {
@@ -86,12 +88,13 @@ export function useFileCard(threadId: string, file: string | null, active = true
       busy = false;
       if (!live) return;
       setState((prev) => {
-        if (!r.ok) return { source: prev.source, error: r.error };
-        if (typeof r.value !== "string") return { source: prev.source, error: "not a text file" };
+        if (!r.ok) return { source: prev.source, error: r.error, modifiedAt: prev.modifiedAt };
+        if (typeof r.value !== "string") return { source: prev.source, error: "not a text file", modifiedAt: prev.modifiedAt };
         const next = cardFromFile(r.value);
         if (next.length > MAX_FILE_CARD) return { source: prev.source, error: `the card is longer than ${MAX_FILE_CARD.toLocaleString("en-US")} characters` };
         if (isReactApp(next)) return { source: null, error: "it holds an iris-react app; a file card takes Iris markup" };
-        return prev.source === next && !prev.error ? prev : { source: next, error: null };
+        const modifiedAt = r.modifiedAt ?? null;
+        return prev.source === next && !prev.error && prev.modifiedAt === modifiedAt ? prev : { source: next, error: null, modifiedAt };
       });
       if (runningRef.current) timer = setTimeout(() => void tick(), FILE_EVERY_MS);
     };

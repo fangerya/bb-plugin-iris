@@ -2,16 +2,17 @@
 // conversation (and its Info tab), so a dashboard (a build, a fleet, context use) stays in view and
 // keeps refreshing while the chat scrolls on. A pin holds a card, or follows a file the agent
 // rewrites. Pins follow the thread across devices.
-import { experimental_InfoSection as InfoSection, useBbNavigate, useRpc, type ExperimentalThreadContextSegmentProps } from "@get-bb/plugin-sdk/app";
+import { experimental_InfoSection as InfoSection, useBbNavigate, useRpc, useSettings, type ExperimentalThreadContextSegmentProps, type ExperimentalThreadHeaderRowProps } from "@get-bb/plugin-sdk/app";
 import { useRef, useState, type MouseEvent } from "react";
-import { alertText, needsAttention, type Pin } from "../core/pins";
+import { alertText, needsAttention, pinUpdatedAt, type Pin } from "../core/pins";
+import { STATUS_PIN_ID, ageText, statusSource } from "../core/thread-status";
 import type { PinsContract } from "../shared/pins-rpc";
 import { copyCardImage, IrisBlock } from "./block";
 import { type FileCardState, shortHash, useFileCard } from "./file-card";
 import { ackAlert, unpin, useAllPins, usePins } from "./pin-store";
 import { toneColor, usePalette } from "./palette";
 import { Glyph, cn } from "./views/kit";
-import { useInView } from "./timers";
+import { useInView, useNow } from "./timers";
 
 /**
  * Iris's own controls outside a card (pins, their chip, the home page) carry data-iris-chrome, so
@@ -29,7 +30,11 @@ function usePinSource(threadId: string, pin: Pin, showing: boolean): FileCardSta
 function PinnedCard({ threadId, pin }: { threadId: string; pin: Pin }) {
   const rpc = useRpc<PinsContract>();
   const box = useRef<HTMLElement | null>(null);
-  const { source, error } = usePinSource(threadId, pin, useInView(box, "200px"));
+  const showing = useInView(box, "200px");
+  const { source, error, modifiedAt } = usePinSource(threadId, pin, showing);
+  // Its age, kept true while it shows. The status card carries its own, which warns when old.
+  const now = useNow(30_000, { on: showing && !pin.status });
+  const updated = pin.status ? null : pinUpdatedAt(pin, modifiedAt);
   const [drawing, setDrawing] = useState(false);
   const copyImage = (e: MouseEvent<HTMLButtonElement>) => {
     const root = e.currentTarget.closest(".iris-pinned")?.querySelector<HTMLElement>("[data-iris-root]");
@@ -48,6 +53,7 @@ function PinnedCard({ threadId, pin }: { threadId: string; pin: Pin }) {
         <span className="min-w-0 flex-1 truncate" title={pin.file ? `Follows ${pin.file}` : undefined}>
           {pin.by === "agent" ? "Pinned by the agent" : "Pinned by you"}
           {pin.file ? " · live from a file" : ""}
+          {updated ? <span className="tabular-nums"> · updated {ageText(updated, now)}</span> : null}
         </span>
         {source ? (
           <button type="button" onClick={copyImage} disabled={drawing} aria-label={`Copy ${pin.title} as an image`} title="Copy as image" className="iris-hit grid size-6 shrink-0 place-items-center rounded-md hover:bg-state-hover hover:text-foreground">
@@ -69,15 +75,6 @@ function PinnedCard({ threadId, pin }: { threadId: string; pin: Pin }) {
   );
 }
 
-/** Since when, in words: "just now", "4 min ago", "2 h ago". */
-function ago(at: number | undefined): string {
-  if (!at) return "";
-  const s = Math.max(0, Math.round((Date.now() - at) / 1000));
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86_400) return `${Math.round(s / 3600)} h ago`;
-  return `${Math.round(s / 86_400)} d ago`;
-}
 
 /** A pin whose alert holds: what it says, since when, and Dismiss. Warn tone, no decoration. */
 function AlertBar({ threadId, pin }: { threadId: string; pin: Pin }) {
@@ -88,7 +85,7 @@ function AlertBar({ threadId, pin }: { threadId: string; pin: Pin }) {
       <Glyph name="bell-ring" size={13} className="shrink-0" color={warn} />
       <span className="min-w-0 flex-1 text-foreground">
         <span className="font-medium">{alertText(pin)}</span>
-        {pin.alert?.since ? <span className="text-muted-foreground"> · {ago(pin.alert.since)}</span> : null}
+        {pin.alert?.since ? <span className="text-muted-foreground"> · {ageText(pin.alert.since, Date.now())}</span> : null}
       </span>
       <button type="button" onClick={() => void ackAlert(rpc, threadId, pin.id)} className="iris-hit shrink-0 rounded-md px-1.5 py-0.5 font-medium text-foreground hover:bg-state-hover">
         Dismiss
@@ -228,4 +225,24 @@ export function usePinnedChipVisible({ threadId }: { threadId: string }): boolea
  */
 export function PinnedChipCardPart(): null {
   return null;
+}
+
+/**
+ * The thread header row: the status card in one line, while iris_status has set one. Off unless the
+ * person turns on the statusRow setting; bb's header row shows in every pane of the thread.
+ */
+export function StatusHeaderRow({ threadId }: ExperimentalThreadHeaderRowProps) {
+  const on = useSettings().values?.statusRow === true;
+  return on ? <StatusLine threadId={threadId} /> : null;
+}
+
+function StatusLine({ threadId }: { threadId: string }) {
+  const pins = usePins(threadId);
+  const status = pins?.find((p) => p.id === STATUS_PIN_ID)?.status;
+  if (!status) return null;
+  return (
+    <div {...CHROME} className="iris-status-row min-w-0 border-b border-border px-3 [&>[data-iris-root]]:my-1.5" aria-label="Thread status">
+      <IrisBlock source={statusSource(status, { compact: true })} streaming={false} threadId={threadId} mode="panel" stateKey={null} bare />
+    </div>
+  );
 }

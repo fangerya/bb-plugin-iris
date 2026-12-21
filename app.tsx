@@ -10,7 +10,7 @@ import { IrisBlock } from "./ui/block";
 import { WideFence } from "./ui/wide";
 import { GalleryPage } from "./ui/gallery";
 import { FileCardDirective, shortHash } from "./ui/file-card";
-import { PinnedCardSection, PinnedChip, PinnedChipCardPart, PinnedChipDetails, PinnedHome, PinnedInfoSection, usePinnedChipVisible } from "./ui/pins";
+import { PinnedCardSection, PinnedChip, PinnedChipCardPart, PinnedChipDetails, PinnedHome, PinnedInfoSection, StatusHeaderRow, usePinnedChipVisible } from "./ui/pins";
 import { Glyph } from "./ui/views/kit";
 import { PinAlertOverlay } from "./ui/pin-alerts";
 import { surfaceBehind } from "./ui/surface";
@@ -145,6 +145,8 @@ export default definePluginApp((app) => {
     banner: { summary: PinnedChip, details: PinnedChipDetails, useVisible: usePinnedChipVisible },
     card: { section: PinnedChipCardPart },
   });
+  // The status card (iris_status) in one line under the thread header, behind the statusRow setting (off by default).
+  app.slots.experimental_threadHeaderRow({ id: "iris-status-row", component: StatusHeaderRow });
   // A pin's alert turning true: a toast in every open bb window, a desktop notification where allowed.
   app.slots.experimental_appOverlay({ id: "iris-pin-alerts", component: PinAlertOverlay });
   // bb's home page: every thread's pinned cards, live, newest first; a thread's title opens it.

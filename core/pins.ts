@@ -2,6 +2,8 @@
 // source, or the path of a file holding one, so an agent can update a pinned card by rewriting
 // the file. Pins belong to one thread; the person and the thread's agent both set them.
 
+import { normalizeStatusPart, type StatusPart } from "./thread-status";
+
 export const MAX_PINS = 5;
 export const MAX_PIN_SOURCE = 100_000;
 
@@ -37,6 +39,8 @@ export interface Pin {
   /** When it was pinned or last replaced, ms since the epoch. */
   at: number;
   alert?: PinAlert;
+  /** The status pin's agent part (iris_status), from which its source is written. */
+  status?: StatusPart;
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -124,6 +128,7 @@ export function normalizePins(stored: unknown): Pin[] {
       by: p.by === "agent" ? "agent" : "person",
       at: typeof p.at === "number" && Number.isFinite(p.at) ? p.at : 0,
       ...(normalizeAlert(p.alert) ? { alert: normalizeAlert(p.alert) } : {}),
+      ...(source && normalizeStatusPart(p.status) ? { status: normalizeStatusPart(p.status) } : {}),
     });
     if (out.length >= MAX_PINS) break;
   }
@@ -196,4 +201,13 @@ export function stepAlert(alert: PinAlert, held: boolean | null, now: number): {
   if (held && !alert.firing) return { alert: { when: alert.when, ...(alert.message ? { message: alert.message } : {}), firing: true, since: now }, fired: true, changed: true };
   if (!held && alert.firing) return { alert: { when: alert.when, ...(alert.message ? { message: alert.message } : {}) }, fired: false, changed: true };
   return { alert, fired: false, changed: false };
+}
+
+/**
+ * When a pinned card last changed: the file's own time for a pin that follows a file (null until bb
+ * says), else when it was pinned or last replaced. Null when unknown.
+ */
+export function pinUpdatedAt(pin: Pin, fileModifiedAt?: number | null): number | null {
+  if (pin.file) return typeof fileModifiedAt === "number" && fileModifiedAt > 0 ? fileModifiedAt : null;
+  return pin.at > 0 ? pin.at : null;
 }

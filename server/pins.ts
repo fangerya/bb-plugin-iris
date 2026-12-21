@@ -13,6 +13,7 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { formatReport, loadRequests } from "../core/check";
 import { ALERT_STEP_BUDGET, alertSyntaxError, checkAlert } from "../core/pin-alerts";
 import { MAX_ALERT_WHEN, MAX_PINS, MAX_PIN_SOURCE, type Pin, type PinBy, type PinnedThread, alertText, cardFromFile, cardTitle, needsAttention, newestPinnedFirst, normalizePins, pinId, removePin, stepAlert, upsertPin, validPinId } from "../core/pins";
+import { STATUS_PIN_ID, STATUS_PIN_TITLE, mergeStatus, statusReply, statusSource, type StatusInput, type StatusPart } from "../core/thread-status";
 import { PinAlertIndex, runPinAlertTick, syncArchivedThread, syncUnarchivedThread } from "../pin-alert-index";
 import { KeyedQueue, MAX_KV_BYTES, eachLimited, jsonBytes } from "./cache";
 import type { Checks } from "./checks";
@@ -28,7 +29,7 @@ const ALERT_CONCURRENCY = 4;
 export const pinsKey = (threadId: string) => `state:pins:${threadId}`;
 export const legacyPinKey = (threadId: string) => `state:pin:${threadId}`;
 
-export type PinInput = { id?: string; title?: string; source?: string; file?: string; by: PinBy; alert?: { when: string; message?: string } };
+export type PinInput = { id?: string; title?: string; source?: string; file?: string; by: PinBy; alert?: { when: string; message?: string }; status?: StatusPart };
 export type PinResult = { ok: true; pin: Pin; replaced: boolean; report: string } | { ok: false; error: string };
 
 class PinsTooLarge extends Error {}
@@ -105,7 +106,7 @@ export function createPins(deps: { bb: BbPluginApi; files: Files; checks: Checks
     const report = (await checks.checkSource(body, threadId, undefined, own.asked)).text;
     const title = input.title ?? cardTitle(body, input.file ? path.basename(input.file).replace(/\.[^.]+$/, "") : "Iris card");
     const alert = input.alert ? { when: input.alert.when.trim(), ...(input.alert.message?.trim() ? { message: input.alert.message.trim().slice(0, 200) } : {}) } : undefined;
-    const pin: Pin = { id: input.id ?? pinId(title, input.file ?? body), title, ...(input.file ? { file: input.file } : { source: body }), by: input.by, at: now(), ...(alert ? { alert } : {}) };
+    const pin: Pin = { id: input.id ?? pinId(title, input.file ?? body), title, ...(input.file ? { file: input.file } : { source: body }), by: input.by, at: now(), ...(alert ? { alert } : {}), ...(input.status && !input.file ? { status: input.status } : {}) };
     const result = await withPins(threadId, async (): Promise<PinResult> => {
       const pins = await readPins(threadId);
       // Re-pinning updates the card, not the alert's history: the same condition keeps whether it
@@ -306,7 +307,19 @@ export function createPins(deps: { bb: BbPluginApi; files: Files; checks: Checks
     return newestPinnedFirst(out);
   }
 
-  return { readPins, writePins, pinCard, ackAlerts, unpinCards, allPins, checkThreadAlerts, alertRound, startAlerts, alertingThreads: () => alertIndex.threadIds() };
+  /**
+   * iris_status: the thread's status card, pinned if it isn't, with the agent's part merged into what
+   * was set before. Its source is written from that part; bb's own part loads live in the card.
+   */
+  async function setStatus(threadId: string, input: StatusInput): Promise<PinResult & { part?: StatusPart }> {
+    const before = (await readPins(threadId)).find((p) => p.id === STATUS_PIN_ID);
+    const merged = mergeStatus(before?.status, input, now());
+    if (!merged.ok) return merged;
+    const r = await pinCard(threadId, { id: STATUS_PIN_ID, title: STATUS_PIN_TITLE, source: statusSource(merged.part), by: "agent", status: merged.part });
+    return r.ok ? { ...r, part: merged.part } : r;
+  }
+
+  return { readPins, writePins, pinCard, setStatus, ackAlerts, unpinCards, allPins, checkThreadAlerts, alertRound, startAlerts, alertingThreads: () => alertIndex.threadIds() };
 }
 
 export type Pins = ReturnType<typeof createPins>;
@@ -319,4 +332,9 @@ export function pinnedText(r: Extract<PinResult, { ok: true }>, count: number): 
 }
 
 export const pinList = (pins: Pin[]) =>
-  pins.length ? pins.map((p) => `- ${p.id}: "${p.title}", ${p.file ? `follows ${p.file}` : "card source"}, pinned by ${p.by === "agent" ? "the agent" : "the person"}${p.alert ? `, alerts when ${p.alert.when}${needsAttention(p) ? " (alerting now)" : p.alert.firing ? " (holds, dismissed)" : ""}` : ""}`).join("\n") : "No pinned cards in this thread.";
+  pins.length ? pins.map((p) => `- ${p.id}: "${p.title}", ${p.status ? "the status card (iris_status)" : p.file ? `follows ${p.file}` : "card source"}, pinned by ${p.by === "agent" ? "the agent" : "the person"}${p.alert ? `, alerts when ${p.alert.when}${needsAttention(p) ? " (alerting now)" : p.alert.firing ? " (holds, dismissed)" : ""}` : ""}`).join("\n") : "No pinned cards in this thread.";
+
+/** What the agent is told after iris_status: what the card shows and when to call again. */
+export function statusText(r: Extract<PinResult, { ok: true }>, part: StatusPart, count: number): string {
+  return statusReply(r.replaced, part, count, MAX_PINS);
+}

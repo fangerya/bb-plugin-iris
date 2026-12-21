@@ -34,6 +34,7 @@ This chat renders \`\`\`iris blocks as live UI in the person's bb theme. ${when}
 
 ## Rules
 - One Card per idea. <Card state="live"> re-reads its load() files every 2 s (plugin: 10 s) for running jobs. A card you keep rewriting: save it to a file, then ::iris{file="$BB_THREAD_STORAGE/status.iris"} on its own line follows it; iris_pin keeps one beside the chat.
+- Multi-step work: call iris_status at the start and each checkpoint.
 - Fit the component to the data; Table is the fallback. Before/after values: Delta. Checks: Acceptance. Review notes: Findings. Colors: Swatches. Options to pick: Variants. Shots by device or theme: Screens. Before/after shots: Compare.
 - TeX math goes in <Math> ($inline$, $$display$$), never in Text or code.
 - Never retype data a file holds: save tool output to $BB_THREAD_STORAGE and load() it.

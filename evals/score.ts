@@ -17,7 +17,7 @@ export interface Case extends CaseFixtures {
    * "iris-react" and "iris-app" stand for a block or picker in that language.
    */
   expect: string[];
-  /** Ways of showing it of which the answer should use at least one: iris_ask, iris_pin, iris_unpin, iris_card_set or directive (::iris{file}). */
+  /** Ways of showing it of which the answer should use at least one: iris_ask, iris_pin, iris_status, iris_unpin, iris_card_set or directive (::iris{file}). */
   tools?: string[];
   /** Arguments a successful call of the tool must give, e.g. {"iris_pin": ["alert_when"]}. */
   expectArgs?: Record<string, string[]>;
@@ -66,7 +66,7 @@ const DIRECTIVES = /^[ \t]*::iris\{file="([^"]+)"\}[ \t]*$/gm;
 const CODE_BLOCKS = /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$/gm;
 
 /** Tools whose successful call shows the person a card, changes one or takes one down. */
-const ACTING = new Set(["iris_ask", "iris_pin", "iris_card_set", "iris_unpin"]);
+const ACTING = new Set(["iris_ask", "iris_pin", "iris_status", "iris_card_set", "iris_unpin"]);
 
 type Body = { lang: "iris" | "iris-react" | "iris-app"; source: string; where: string };
 

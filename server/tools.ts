@@ -13,7 +13,8 @@ import { cardList, setText } from "./cards";
 import type { Checks } from "./checks";
 import { pendingLoad } from "./checks";
 import type { Pins } from "./pins";
-import { pinList, pinnedText } from "./pins";
+import { pinList, pinnedText, statusText } from "./pins";
+import { MAX_BASIS, MAX_ETA, MAX_NOTE, MAX_STEPS, MAX_STEP_LABEL, STATUS_PIN_ID } from "../core/thread-status";
 import { reachFor, watchVisibility, type Rollout } from "./reach";
 
 export type { Rollout } from "./reach";
@@ -36,7 +37,7 @@ function validated<S extends z.ZodType>(schema: S, run: (input: z.infer<S>, ctx:
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
 const str = (description: string) => ({ type: "string", description });
 
-export const TOOL_NAMES = ["iris_check", "iris_ask", "iris_docs", "iris_examples", "iris_pin", "iris_unpin", "iris_pins", "iris_cards", "iris_card_set"];
+export const TOOL_NAMES = ["iris_check", "iris_ask", "iris_docs", "iris_examples", "iris_pin", "iris_status", "iris_unpin", "iris_pins", "iris_cards", "iris_card_set"];
 /** What a visible worker thread gets: checking a card and reading a component's docs. */
 export const REPORT_TOOL_NAMES = ["iris_check", "iris_docs"];
 
@@ -62,6 +63,18 @@ const PIN_PARAMS = z
     id: z.string().min(1).max(40).optional(),
     alert_when: z.string().min(1).max(500).optional(),
     alert_message: z.string().min(1).max(200).optional(),
+  })
+  .strict();
+const STEP = z.union([z.string().min(1).max(MAX_STEP_LABEL * 2), z.object({ label: z.string().min(1).max(MAX_STEP_LABEL * 2), state: z.string().max(20).optional() }).strict()]);
+export const STATUS_PARAMS = z
+  .object({
+    steps: z.array(STEP).max(MAX_STEPS).optional(),
+    current: z.union([z.number().int().min(1).max(MAX_STEPS), z.string().min(1).max(MAX_STEP_LABEL * 2)]).optional(),
+    done: z.boolean().optional(),
+    eta: z.string().max(MAX_ETA * 2).optional(),
+    basis: z.string().max(MAX_BASIS * 2).optional(),
+    note: z.string().max(MAX_NOTE * 2).optional(),
+    clear: z.boolean().optional(),
   })
   .strict();
 const UNPIN_PARAMS = z.object({ id: z.string().min(1).max(40).optional(), all: z.boolean().optional() }).strict();
@@ -168,6 +181,31 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
       const r = await pins.pinCard(ctx.threadId, { ...rest, by: "agent", ...(alert_when ? { alert: { when: alert_when, message: alert_message } } : {}) });
       if (!r.ok) return text(r.error, true);
       return text(pinnedText(r, (await pins.readPins(ctx.threadId)).length));
+    }),
+  });
+
+  bb.agents.registerTool({
+    name: "iris_status",
+    description: "Pins or updates this thread's live status card: your steps, ETA and note; bb's part refreshes itself. Omitted fields keep their value.",
+    parameters: object({
+      steps: { type: "array", description: "Names or {label, state}" },
+      current: { type: ["integer", "string"], description: "1-based or name" },
+      done: { type: "boolean" },
+      eta: { type: "string" },
+      basis: str("What the ETA rests on"),
+      note: { type: "string" },
+      clear: { type: "boolean" },
+    }),
+    presentation: { label: { pending: "Updating the status card", completed: "Updated the status card" } },
+    execute: validated(STATUS_PARAMS, async ({ clear, ...input }, ctx) => {
+      if (!inThread(ctx)) return noThread("iris_status");
+      if (clear) {
+        const r = await pins.unpinCards(ctx.threadId, STATUS_PIN_ID, false);
+        return text(r.ok ? "Unpinned the status card." : "No status card is pinned here.");
+      }
+      const r = await pins.setStatus(ctx.threadId, input);
+      if (!r.ok) return text(r.error, true);
+      return text(statusText(r, r.part ?? { steps: [], at: 0 }, (await pins.readPins(ctx.threadId)).length));
     }),
   });
 

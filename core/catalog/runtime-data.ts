@@ -60,6 +60,7 @@ export const RUNTIME_ROWS: readonly RuntimeRow[] = [
   ["PullRequest",["PR","PullRequestStatus"],"none",""],
   ["Environments",["Worktrees","Checkouts"],"none",""],
   ["Threads",["Subthreads","Workers","Agents"],"none","ids:l"],
+  ["ThreadStatus",["AgentStatus","StatusCard","LiveStatus"],"none","steps:l compact:b"],
   ["Pipeline",["CI","Workflow","Build","Checks"],"none",""],
   ["Plan",["Proposal"],"none","steps:l approve:b"],
   ["Steps",["StepList"],"none","items:l"],

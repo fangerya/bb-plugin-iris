@@ -49,7 +49,7 @@ export interface ThreadRoots {
 }
 
 export type Resolved = { ok: true; root: Root; target: string; storage: boolean; own: boolean } | { ok: false; error: string };
-export type ReadResult = { ok: true; content: string; encoding: "utf8" | "base64"; sha256?: string } | { ok: false; error: string; final?: true };
+export type ReadResult = { ok: true; content: string; encoding: "utf8" | "base64"; sha256?: string; modifiedAt?: number } | { ok: false; error: string; final?: true };
 
 /** Whether target is root or below it, compared as written. */
 export const inside = (root: string, target: string): boolean => {
@@ -180,7 +180,8 @@ export function createFiles(bb: BbPluginApi) {
       const result = await bb.sdk.files.read({ path: target, rootPath: root.path, hostId: root.hostId, ...(signal ? { signal } : {}) });
       if (!("content" in result)) return { ok: false, error: "the file could not be read" };
       if (result.sizeBytes > maxBytes) return { ok: false, error: `the file is ${Math.round(result.sizeBytes / 1024)} KB, over the ${Math.round(maxBytes / 1024)} KB limit`, final: true };
-      return { ok: true, content: result.content, encoding: result.contentEncoding, sha256: typeof result.sha256 === "string" ? result.sha256 : undefined };
+      const modifiedAt = typeof result.modifiedAtMs === "number" && Number.isFinite(result.modifiedAtMs) ? result.modifiedAtMs : undefined;
+      return { ok: true, content: result.content, encoding: result.contentEncoding, sha256: typeof result.sha256 === "string" ? result.sha256 : undefined, ...(modifiedAt ? { modifiedAt } : {}) };
     } catch (cause) {
       if (signal?.aborted) return { ok: false, error: "file read aborted" };
       return { ok: false, error: statusOf(cause) === 404 ? "file not found" : errorMessage(cause) };
@@ -248,7 +249,8 @@ export function createFiles(bb: BbPluginApi) {
     if (file.encoding !== "utf8") return { ok: false, error: "not a text file" };
     const fingerprint = file.sha256;
     const fp = fingerprint ? { fingerprint } : {};
-    if (raw) return { ok: true, value: file.content.startsWith("\uFEFF") ? file.content.slice(1) : file.content, ...fp };
+    // A raw read says when the file last changed, so a pinned card that follows it shows its age.
+    if (raw) return { ok: true, value: file.content.startsWith("\uFEFF") ? file.content.slice(1) : file.content, ...fp, ...(file.modifiedAt ? { modifiedAt: file.modifiedAt } : {}) };
     // Unchanged since the card's copy: no parse, and nothing large goes back over the wire.
     if (fingerprint && fingerprint === since) return { ok: true, unchanged: true, fingerprint };
     const parsed = parseDataFile(requested, file.content);

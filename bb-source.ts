@@ -5,15 +5,18 @@
 
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { parseBbSource } from "./core/bb-data";
+import { waitingItemOf } from "./core/thread-status";
 import type { ProjectSource } from "./project-source";
 import { TtlCache } from "./server/cache";
 
 type Answer = { ok: true; value: unknown } | { ok: false; error: string };
 
 /** How long an answer stays fresh: thread state changes fast, git and PRs slower, account-wide data slowest. */
-const CACHE_MS: Record<string, number> = { terminals: 2000, thread: 3000, threads: 4000, pr: 10_000, commits: 8000, changes: 8000, environments: 8000, usage: 30_000, machines: 15_000, plugins: 30_000 };
+const CACHE_MS: Record<string, number> = { terminals: 2000, thread: 3000, threads: 4000, waiting: 3000, pr: 10_000, commits: 8000, changes: 8000, environments: 8000, usage: 30_000, machines: 15_000, plugins: 30_000 };
 const MAX_THREADS = 60;
 const MAX_USAGE_THREADS = 30;
+/** Subthreads whose pending interactions bb:waiting reads; only those bb marks as waiting are asked. */
+const MAX_WAITING_THREADS = 20;
 
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -116,6 +119,42 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     return { ok: true, value: out };
   }
 
+  /** The pending interactions of one thread as waiting items; nothing when bb can't list them. */
+  async function pendingOf(threadId: string): Promise<ReturnType<typeof waitingItemOf>[]> {
+    try {
+      const r = (await sdk.threads.interactions.list({ threadId })) as unknown;
+      const list = Array.isArray(r) ? r : [];
+      return list.map(waitingItemOf);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * What waits on the person: this thread's pending interactions, then those of the threads it
+   * started that bb marks as waiting. A waiting thread whose interactions can't be listed still
+   * shows, without a title.
+   */
+  async function waiting(threadId: string): Promise<Answer> {
+    const own = await ownThread(threadId);
+    if (!own) return { ok: false, error: "this thread isn't available" };
+    const projectId = str(own.projectId);
+    const kids = ((await sdk.threads.list({ parentThreadId: threadId, limit: MAX_THREADS }).catch(() => [])) as unknown[])
+      .map(asRecord)
+      .filter((r) => r.deletedAt == null && r.archivedAt == null && r.projectId === projectId && r.hasPendingInteraction === true && str(r.id))
+      .slice(0, MAX_WAITING_THREADS);
+    const [mine, ...theirs] = await Promise.all([own.hasPendingInteraction === false ? Promise.resolve([]) : pendingOf(threadId), ...kids.map((k) => pendingOf(String(k.id)))]);
+    const out: unknown[] = [];
+    for (const item of mine) if (item) out.push({ threadId, threadTitle: null, own: true, ...item });
+    kids.forEach((k, n) => {
+      const title = str(k.title) ?? str(k.titleFallback) ?? "";
+      const items = theirs[n].filter((x): x is NonNullable<typeof x> => x !== null);
+      if (!items.length) out.push({ threadId: str(k.id), threadTitle: title, own: false, kind: "input", title: null, since: num(k.updatedAt) });
+      for (const item of items) out.push({ threadId: str(k.id), threadTitle: title, own: false, ...item });
+    });
+    return { ok: true, value: out };
+  }
+
   async function usage(): Promise<Answer> {
     const r = asRecord(await sdk.system.usageLimits());
     const lines: unknown[] = [];
@@ -213,6 +252,7 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     try {
       if (name === "thread") return await thread(threadId as string);
       if (name === "threads") return await threads(threadId as string, query);
+      if (name === "waiting") return await waiting(threadId as string);
       if (name === "usage") return await usage();
       if (name === "machines") return await machines();
       if (name === "plugins") return await plugins();
