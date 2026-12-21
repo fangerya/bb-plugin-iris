@@ -696,12 +696,12 @@
     "id": "worker-tests",
     "category": "worker",
     "set": "reports",
-    "prompt": "You are a worker thread that another agent started; the person opens this thread to read your proof. You fixed the date parser and ran the whole test suite. The vitest JSON report is saved at $BB_THREAD_STORAGE/tests.json: 142 passed, 2 failed ('parse > handles empty input' and 'render > keeps focus after update', both failing before your change too), 3 skipped. Write your final report.",
+    "prompt": "You are a worker thread that another agent started; the person opens this thread to read your proof. You added a currency formatter and ran the whole test suite. The vitest JSON report is saved at $BB_THREAD_STORAGE/runs/vitest.json: 142 passed, 2 failed ('parse > handles empty input' and 'render > keeps focus after update', both failing before your change too), 3 skipped. Write your final report.",
     "expect": [
       "Tests"
     ],
     "files": {
-      "$BB_THREAD_STORAGE/tests.json": {
+      "$BB_THREAD_STORAGE/runs/vitest.json": {
         "fixture": "vitest-report.json"
       }
     }

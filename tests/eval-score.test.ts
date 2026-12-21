@@ -247,27 +247,43 @@ describe("report set evals", () => {
         { id: "a", category: "worker", set: "some", prompt: "p", expect: ["Table"] },
         { id: "b", category: "worker", set: "reports", stance: "eager", prompt: "p", expect: ["Table"] },
         { id: "c", category: "worker", set: "reports", prompt: "p", expect: [], tools: ["iris_pin"] },
+        { id: "d", category: "worker", set: "reports", prompt: "p", expect: ["Timeline"], tools: ["directive"] },
       ]),
     );
-    expect(loadCases(file).problems).toEqual(['a: set must be "full" or "reports"', "b: the report set has no stance", "c: expects tool iris_pin, which the eval agent doesn't have in the report set"]);
+    expect(loadCases(file).problems).toEqual([
+      'a: set must be "full" or "reports"',
+      "b: the report set has no stance",
+      "c: expects tool iris_pin, which the eval agent doesn't have in the report set",
+      "d: expects Timeline, which the report set doesn't teach",
+      "d: the report set doesn't teach the ::iris{file} directive",
+    ]);
   });
   it("list only the report tools from the MCP server when the set says so", async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "iris-mcp-"));
     const fixtures = path.join(dir, "fixtures.json");
     writeFileSync(fixtures, JSON.stringify(resolveFixtures({})));
+    const repo = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
     const list = (set: string) =>
       new Promise<string[]>((resolve, reject) => {
-        const child = spawn(path.join("node_modules", ".bin", "tsx"), ["evals/mcp-server.ts"], { env: { ...process.env, IRIS_EVAL_FIXTURES: fixtures, IRIS_EVAL_SET: set } });
+        const child = spawn(path.join(repo, "node_modules", ".bin", "tsx"), [path.join(repo, "evals", "mcp-server.ts")], { cwd: repo, env: { ...process.env, IRIS_EVAL_FIXTURES: fixtures, IRIS_EVAL_SET: set } });
         let out = "";
+        let err = "";
+        let done = false;
+        const finish = (fn: () => void) => {
+          if (done) return;
+          done = true;
+          child.kill();
+          fn();
+        };
         child.stdout.on("data", (d) => {
           out += d;
           const line = out.split("\n").find((l) => l.includes('"tools"') && l.includes('"id":2'));
-          if (line) {
-            child.kill();
-            resolve((JSON.parse(line) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name));
-          }
+          if (line) finish(() => resolve((JSON.parse(line) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name)));
         });
-        child.on("error", reject);
+        child.stderr.on("data", (d) => (err += d));
+        child.on("error", (e) => finish(() => reject(e)));
+        // A server that dies before answering fails the test with what it printed, instead of a timeout.
+        child.on("exit", (code) => finish(() => reject(new Error(`mcp-server exited ${code}: ${err.slice(0, 400)}`))));
         child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
       });
     expect(await list("reports")).toEqual(["iris_docs", "iris_check"]);

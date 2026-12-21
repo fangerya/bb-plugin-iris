@@ -219,7 +219,7 @@ This chat draws \`\`\`iris blocks as live cards; the person opens this thread to
 - test results: Tests over the runner's report
 - before and after numbers: Delta
 - other rows: Table.
-JSX syntax: strings in quotes, the rest in braces. load("$BB_THREAD_STORAGE/tests.json") reads a saved file; never retype one. Show only facts you have. Run iris_check before sending a block with load(); iris_docs(["Name"]) gives any component.
+A one-line result with nothing to prove needs no card. JSX syntax: strings in quotes, the rest in braces. load("$BB_THREAD_STORAGE/tests.json") reads a saved file; never retype one. Show only facts you have. Run iris_check before sending a block with load(); iris_docs(["Name"]) gives any component.
 * = required:
 ${REPORT_COMPONENTS.map(detailLine).join("\n")}
 Example:

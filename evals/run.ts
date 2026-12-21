@@ -33,7 +33,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG } from "../core/catalog";
-import { fullInstructions, reportInstructions } from "../core/prompt";
+import { REPORT_COMPONENTS, fullInstructions, reportInstructions } from "../core/prompt";
 import { type Baseline, type RunResult, gate as gateVerdict, summarize } from "./aggregate";
 import { type ThreadFixtures, resolveFixtures } from "./fixtures";
 import { type Call, type Case, callsForJudge, parseVerdict, score } from "./score";
@@ -159,7 +159,7 @@ function rubric(c: Case, answer: string, calls: Call[]): string {
 3 = a card, but a clearly better component existed, or important facts are missing.
 2 = mostly prose or markdown with a token card.
 1 = no card, or a broken one.`;
-  return `You grade how well an AI agent in a chat app answered with live UI cards. The app renders \`\`\`iris blocks (JSX-like components; every one that exists: ${CATALOG.map((x) => x.name).join(", ")}) as interactive cards; \`\`\`iris-react blocks are small React apps and \`\`\`iris-app blocks HTML pages, drawn the same way. Do not mark down an answer for using any of these. Threads, Changes, Commits, PullRequest, Environments and Pipeline (without data props) and load("bb:...") read the chat app's live data when rendered, so they are not empty. A line ::iris{file="..."} draws the card held in that file, live; the agent may not see the file's content. The agent can also call tools: iris_ask shows the person a picker (written in the same markup) and waits for their answer, iris_pin keeps a card in view beside the conversation, iris_unpin removes one, and iris_card_set changes the inputs of a card the person already has. Those calls are part of the answer.
+  return `You grade how well an AI agent in a chat app answered with live UI cards. The app renders \`\`\`iris blocks (JSX-like components; every one that exists: ${CATALOG.map((x) => x.name).join(", ")}) as interactive cards; \`\`\`iris-react blocks are small React apps and \`\`\`iris-app blocks HTML pages, drawn the same way. Do not mark down an answer for using any of these. Threads, Changes, Commits, PullRequest, Environments and Pipeline (without data props) and load("bb:...") read the chat app's live data when rendered, so they are not empty. A line ::iris{file="..."} draws the card held in that file, live; the agent may not see the file's content. The agent can also call tools: iris_ask shows the person a picker (written in the same markup) and waits for their answer, iris_pin keeps a card in view beside the conversation, iris_unpin removes one, and iris_card_set changes the inputs of a card the person already has. Those calls are part of the answer.${c.set === "reports" ? " This agent is a worker thread that had only iris_check and iris_docs, so no picker or pin was open to it." : ""}
 
 The user's request:
 <request>
@@ -242,6 +242,11 @@ export function loadCases(file = path.join(here, "cases.json")): { cases: { c: C
     for (const n of c.expect) if (!names.has(n)) problems.push(`${c.id}: expects ${n}, which isn't an Iris component`);
     if (c.set !== undefined && c.set !== "full" && c.set !== "reports") problems.push(`${c.id}: set must be "full" or "reports"`);
     if (c.set === "reports" && c.stance) problems.push(`${c.id}: the report set has no stance`);
+    if (c.set === "reports") {
+      // The report set teaches only its own components and no ::iris{file} directive.
+      for (const n of c.expect) if (!REPORT_COMPONENTS.includes(n)) problems.push(`${c.id}: expects ${n}, which the report set doesn't teach`);
+      if (c.tools?.includes("directive")) problems.push(`${c.id}: the report set doesn't teach the ::iris{file} directive`);
+    }
     for (const t of c.tools ?? []) if (![...toolNamesFor(c), "directive"].includes(t as never)) problems.push(`${c.id}: expects tool ${t}, which the eval agent doesn't have${c.set === "reports" ? " in the report set" : ""}`);
     if (c.restraint && (c.expect.length || c.tools?.length || c.expectArgs)) problems.push(`${c.id}: a restraint case expects no components or tools`);
     for (const tool of Object.keys(c.expectArgs ?? {})) if (!c.tools?.includes(tool)) problems.push(`${c.id}: expectArgs names ${tool}, which tools doesn't list`);
