@@ -108,7 +108,7 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
 
   bb.agents.registerTool({
     name: "iris_docs",
-    description: 'Props and example for named Iris components ("React": iris-react kit, "bb": bb: data), or components found by query keywords.',
+    description: 'Props and example for named Iris components ("React": iris-react kit, "bb": bb: data), or those a query finds.',
     parameters: object({ components: { type: "array", items: { type: "string" }, description: 'e.g. ["Chart", "Table"]' }, query: str('e.g. "map"') }),
     presentation: { label: { pending: "Reading Iris docs", completed: "Read Iris docs" }, suppress: true },
     execute: validated(DOCS_PARAMS, async ({ components, query }) => text([components ? docsFor(components) : "", query ? docsSearch(query) : ""].filter(Boolean).join("\n\n"))),
@@ -186,7 +186,7 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
 
   bb.agents.registerTool({
     name: "iris_status",
-    description: "Pins or updates this thread's live status card: your steps, ETA and note; bb's part refreshes itself. Omitted fields keep their value.",
+    description: "Pins or updates this thread's live status card (steps, ETA, note); bb's part refreshes itself. Omitted fields keep their value.",
     parameters: object({
       steps: { type: "array", description: "Names or {label, state}" },
       current: { type: ["integer", "string"], description: "1-based or name" },

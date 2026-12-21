@@ -18,7 +18,7 @@ const families = exampleFamilies();
 export const TOOLS = [
   {
     name: "iris_docs",
-    description: 'Props and example for named Iris components ("React": iris-react kit, "bb": bb: data), or components found by query keywords.',
+    description: 'Props and example for named Iris components ("React": iris-react kit, "bb": bb: data), or those a query finds.',
     inputSchema: { type: "object", properties: { components: { type: "array", items: { type: "string" }, description: 'e.g. ["Chart", "Table"]' }, query: { type: "string", description: 'e.g. "map"' } }, additionalProperties: false },
   },
   {
@@ -50,7 +50,7 @@ export const TOOLS = [
   },
   {
     name: "iris_status",
-    description: "Pins or updates this thread's live status card: your steps, ETA and note; bb's part refreshes itself. Omitted fields keep their value.",
+    description: "Pins or updates this thread's live status card (steps, ETA, note); bb's part refreshes itself. Omitted fields keep their value.",
     inputSchema: {
       type: "object",
       properties: {
