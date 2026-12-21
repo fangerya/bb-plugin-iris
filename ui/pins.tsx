@@ -50,10 +50,13 @@ function PinnedCard({ threadId, pin }: { threadId: string; pin: Pin }) {
       {attention ? <AlertBar threadId={threadId} pin={pin} /> : null}
       <div className="mb-1 flex min-w-0 items-center gap-1.5 px-0.5 text-xs text-muted-foreground">
         <Glyph name={pin.by === "agent" ? "bot" : "pin"} size={12} className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate" title={pin.file ? `Follows ${pin.file}` : undefined}>
-          {pin.by === "agent" ? "Pinned by the agent" : "Pinned by you"}
-          {pin.file ? " · live from a file" : ""}
-          {updated ? <span className="tabular-nums"> · updated {ageText(updated, now)}</span> : null}
+        <span className="flex min-w-0 flex-1 items-baseline" title={pin.file ? `Follows ${pin.file}` : undefined}>
+          <span className="min-w-0 truncate">
+            {pin.by === "agent" ? "By the agent" : "By you"}
+            {pin.file ? " · live file" : ""}
+          </span>
+          {/* The age is the fact that changes: the label gives way first, the age is never cut. */}
+          {updated ? <span className="shrink-0 whitespace-pre tabular-nums" title={`Updated ${ageText(updated, now)}`}> · {ageText(updated, now)}</span> : null}
         </span>
         {source ? (
           <button type="button" onClick={copyImage} disabled={drawing} aria-label={`Copy ${pin.title} as an image`} title="Copy as image" className="iris-hit grid size-6 shrink-0 place-items-center rounded-md hover:bg-state-hover hover:text-foreground">

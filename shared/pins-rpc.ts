@@ -15,6 +15,16 @@ const pin: z.ZodType<Pin> = z.object({
   by: z.enum(["agent", "person"]),
   at: z.number(),
   alert: z.object({ when: z.string(), message: z.string().optional(), firing: z.boolean().optional(), since: z.number().optional(), seen: z.boolean().optional() }).optional(),
+  // The status card's agent part (iris_status): without it the app can't tell the status pin from any other.
+  status: z
+    .object({
+      steps: z.array(z.object({ label: z.string(), state: z.enum(["done", "current", "next", "failed", "skipped"]) })),
+      eta: z.string().optional(),
+      basis: z.string().optional(),
+      note: z.string().optional(),
+      at: z.number(),
+    })
+    .optional(),
 });
 
 export const pinsContract = defineRpcContract({
