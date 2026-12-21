@@ -123,4 +123,30 @@ export const RELEASE = [
     aliases: ["ReleaseDashboard", "ReleaseStatus", "Ship"],
     heavy: true,
   }),
+  component({
+    name: "ReleaseSummary",
+    group: "Release",
+    summary:
+      "A finished release: name, version, one headline, a version, build and state per platform (released, in review, processing, failed) with its store or beta page, highlights, what to test, known issues and links (release notes, PR, CI run). Long values wrap. For a release still moving, use Release.",
+    props: {
+      name: p.str("Product name"),
+      version: p.str("Version"),
+      headline: p.str("One sentence: what this release does for people"),
+      platforms: p.list("Where it shipped; any names (web, CLI, plugin, phone, desktop)", "{name, version?, build?, state?, url?, detail?}[]"),
+      highlights: p.list("What shipped", "(string | {title, detail?, url?})[]"),
+      test: p.list("What to test", "(string | {title, detail?})[]"),
+      issues: p.list("Known issues", "(string | {title, detail?, url?})[]"),
+      links: p.list("Store or beta page, release notes, the PR, the CI run", "{label, href}[]"),
+      file: p.str("A JSON file with these fields (and build, date, state), re-read while on screen; props win"),
+    },
+    children: "none",
+    example: `<ReleaseSummary name="Sprout" version="2.4.0" headline="Shared lists arrive everywhere, and offline edits no longer get lost."
+  platforms={[{ name: "Web", state: "released", url: "https://example.com" }, { name: "iOS", build: "418", state: "in review" }, { name: "CLI", state: "released" }]}
+  highlights={["Shared lists with live edits", "Offline edits sync once on reconnect"]}
+  test={["Share a list on iOS, edit it on the web"]}
+  issues={["The share sheet opens twice on some tablets"]}
+  links={[{ label: "Release notes", href: "https://example.com/releases/2.4.0" }, { label: "Pull request", href: "https://example.com/pull/482" }]} />`,
+    aliases: ["Shipped", "ReleaseNotes", "WhatShipped", "ShipSummary"],
+    heavy: true,
+  }),
 ];

@@ -14,11 +14,11 @@ import { ErDiagramView, HttpExchangeView, QueryPlanView, SheetView, WaterfallVie
 import { CodeTourView, DevServersView, RedlineView, TerminalReplayView } from "./lazy";
 import { StringsTableView, WhiteboardView } from "./lazy";
 import { AssetGalleryView, AudioPlayerView, FileTreeView, FontPreviewView, PdfViewerView, VideoPlayerView } from "./lazy";
-import { CellsView, CronView, DateDiffView, ReleaseView, TimeZonesView } from "./lazy";
+import { CellsView, CronView, DateDiffView, ReleaseSummaryView, ReleaseView, TimeZonesView } from "./lazy";
 import { AccessibilityAuditView, GeoHeatmapView } from "./lazy";
 import { BudgetView, ForecastView } from "./lazy";
 import { CompareGridView, VideoCompareView } from "./lazy";
-import { DocReviewView, MarkUpView, RankView, ScreensView, VariantView, VariantsView } from "./lazy";
+import { DocReviewView, MarkUpView, ProposalsView, RankView, ScreensView, VariantView, VariantsView } from "./lazy";
 import { AgentTraceView, ContextMeterView, EvalReportView, ToolCallView } from "./lazy";
 import { BisectView, BlastRadiusView, FlamegraphView, SchemaDiffView, TestHistoryView } from "./lazy";
 import { DecisionLogView, ThemePreviewView } from "./lazy";
@@ -36,7 +36,7 @@ export const VIEWS: Record<string, View> = {
   Plan: PlanView, Steps: StepsView, Timeline: TimelineView, Decision: DecisionView, Board: BoardView, Roadmap: RoadmapView, Estimate: EstimateView, Calendar: CalendarView, Status: StatusView,
   Slider: SliderView, Stepper: StepperView, Toggle: ToggleView, Segmented: SegmentedView, Select: SelectView, Radio: RadioView, Checklist: ChecklistView,
   Input: InputView, TextArea: TextAreaView, DateInput: DateInputView, Rating: RatingView, Button: ButtonView,
-  FollowUps: FollowUpsView, Choices: ChoicesView, Submit: SubmitView, Variants: VariantsView, Variant: VariantView, ColorInput: ColorInputView, Rank: RankView,
+  FollowUps: FollowUpsView, Choices: ChoicesView, Submit: SubmitView, Variants: VariantsView, Variant: VariantView, ColorInput: ColorInputView, Rank: RankView, Proposals: ProposalsView,
   Gallery: GalleryView, Screens: ScreensView, Hotspots: HotspotsView, Map: MapView, PhotoSearch: PhotoSearchView,
   DeviceFrame: DeviceFrameView, MarkUp: MarkUpView, Swatches: SwatchesView, TypeSpecimen: TypeSpecimenView, Annotate: AnnotateView,
   DataGrid: DataGridView, Math: MathView, FunctionPlot: FunctionPlotView, Graph: GraphView, LiveLog: LiveLogView, LiveProgress: LiveProgressView,
@@ -46,7 +46,7 @@ export const VIEWS: Record<string, View> = {
   CodeTour: CodeTourView, Redline: RedlineView, DocReview: DocReviewView, TerminalReplay: TerminalReplayView, DevServers: DevServersView,
   Whiteboard: WhiteboardView, StringsTable: StringsTableView,
   VideoPlayer: VideoPlayerView, AudioPlayer: AudioPlayerView, FileTree: FileTreeView, AssetGallery: AssetGalleryView, PdfViewer: PdfViewerView, FontPreview: FontPreviewView,
-  Cells: CellsView, TimeZones: TimeZonesView, Cron: CronView, DateDiff: DateDiffView, Release: ReleaseView,
+  Cells: CellsView, TimeZones: TimeZonesView, Cron: CronView, DateDiff: DateDiffView, Release: ReleaseView, ReleaseSummary: ReleaseSummaryView,
   AccessibilityAudit: AccessibilityAuditView, GeoHeatmap: GeoHeatmapView,
   Budget: BudgetView, Forecast: ForecastView,
   CompareGrid: CompareGridView, VideoCompare: VideoCompareView,

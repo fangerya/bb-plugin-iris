@@ -13,6 +13,8 @@ import { readStrings } from "./l10n";
 import { cellProblems } from "./compute";
 import { businessSpan, cronProblems, normalizeZones, parseDay, readHolidays, readHour } from "./time";
 import { normalizeRelease } from "./release";
+import { SUMMARY_PROPS, normalizeReleaseSummary } from "./release-summary";
+import { normalizeProposals } from "./proposals";
 import { readAudit } from "./a11y";
 import { readGeo } from "./geo";
 import { normalizeKanban } from "./kanban";
@@ -86,6 +88,15 @@ export const CONTENT_CHECKS: Record<string, ContentCheck> = {
     return problems;
   },
   Release: when("release", (v) => normalizeRelease(v).problems),
+  // The props as given; a file may fill the rest, so a card with one is checked only for what it says.
+  ReleaseSummary: (props) => {
+    if (SUMMARY_PROPS.some((k) => isPendingValue(props[k]))) return [];
+    const inline = Object.fromEntries(SUMMARY_PROPS.filter((k) => props[k] !== undefined).map((k) => [k, props[k]]));
+    if (!Object.keys(inline).length) return [];
+    const problems = normalizeReleaseSummary(inline).problems;
+    return props.file === undefined ? problems : problems.filter((p) => !/needs a name, version or headline/.test(p));
+  },
+  Proposals: when("items", (v) => (Array.isArray(v) && v.some(isPendingValue) ? [] : normalizeProposals(v).problems)),
   AccessibilityAudit: when("report", (v) => readAudit(v).problems),
   GeoHeatmap: (props) => (props.data === undefined || isPendingValue(props.data) ? [] : readGeo(props.data, props).problems),
   Board: (props) => (isPendingValue(props.items) ? [] : normalizeKanban(props.items, isPendingValue(props.columns) ? undefined : props.columns).problems),

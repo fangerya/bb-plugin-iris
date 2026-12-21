@@ -12,7 +12,7 @@ import { useNow, useWidth } from "./tools-kit";
 
 type FileState = { status: "loading" } | { status: "missing" } | { status: "error"; error: string } | { status: "ok"; value: unknown };
 
-function useReleaseFile(path: string | undefined): FileState | null {
+export function useReleaseFile(path: string | undefined): FileState | null {
   const env = useEnv();
   if (!path) return null;
   try {

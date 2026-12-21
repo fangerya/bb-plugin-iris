@@ -315,6 +315,31 @@ export const PICKERS = [
     aliases: ["Directions", "VariantPicker", "DesignOptions"],
   }),
   component({
+    name: "Proposals",
+    group: "Pickers",
+    summary:
+      "You recommend some of N items and the person chooses: grouped choice cards that open to their evidence and risk, a note per item and one overall, Recommended, All and None quick picks, number keys to toggle, Cmd or Ctrl+Enter to send. In an iris_ask picker it brings its own send button (\"Build 3\") and answers {picks: [ids], notes: {id: text}, note} (with any other inputs the card holds; none picked needs a note); with bind the state holds that answer (a <state> of ids picks them at the start). With neither it is a read-only ranked list.",
+    props: {
+      items: p.list(
+        "The proposals, in your order",
+        "{id, title, detail?, evidence?: (string | {label, href})[], risk?: \"low\" | \"medium\" | \"high\" | string, effort?, impact?, group?, recommended?: boolean}[]",
+        { required: true },
+      ),
+      bind: p.bind("Optional state holding {picks, notes, note}", { required: false }),
+      label: p.str("Line above the list"),
+      action: p.str("Verb on the send button, followed by the count", { def: "Build" }),
+    },
+    children: "none",
+    example: `<state pick={{ picks: ["retry"], notes: {}, note: "" }} />
+<Proposals bind="pick" label="I recommend the first two" items={[
+  { id: "retry", title: "Retry failed uploads", detail: "Uploads that fail on a flaky network retry three times", group: "Reliability", impact: "high", effort: "S", risk: "low", recommended: true, evidence: ["12 failed uploads in the last week's logs", "[upload.ts](src/upload.ts)"] },
+  { id: "offline", title: "Queue edits offline", detail: "Edits made offline sync on reconnect", group: "Reliability", impact: "high", effort: "M", risk: "Touches the sync engine", recommended: true },
+  { id: "search", title: "Faster search", detail: "Index titles on write", group: "Speed", impact: "medium", effort: "M" },
+  { id: "dark", title: "Dark app icon", group: "Polish", effort: "S" },
+]} />`,
+    aliases: ["Recommendations", "ProposalPicker", "PickList", "Shortlist"],
+  }),
+  component({
     name: "Variant",
     group: "Pickers",
     summary: "One direction inside Variants: its preview is its children, or html for a sandboxed mock page.",

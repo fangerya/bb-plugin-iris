@@ -12,6 +12,7 @@ import { CardRuntime, DECLARATION_TAGS, type LoadResult, type Program, type Runt
 import { didYouMean, collapse } from "./text";
 import { CONTENT_CHECKS, isNotice } from "./content-checks";
 import { arrangement, normalizeKanban } from "./kanban";
+import { normalizeProposals } from "./proposals";
 import { readabilityHint, shapeHint } from "./shape-hints";
 
 export interface Issue {
@@ -465,6 +466,13 @@ function inputVariants(program: Program, rt: CardRuntime): Record<string, unknow
             if (Array.isArray(props.options)) {
               const values = props.options.slice(0, 20).map(optionValue);
               out.push({ [name]: [] }, { [name]: values }, { [name]: values.slice().reverse() });
+            }
+            break;
+          case "Proposals":
+            // None picked, and every item picked with a note on the first.
+            if (Array.isArray(props.items)) {
+              const ids = normalizeProposals(props.items).items.map((i) => i.id);
+              out.push({ [name]: { picks: [], notes: {}, note: "" } }, { [name]: { picks: ids, notes: ids.length ? { [ids[0]]: "note" } : {}, note: "note" } });
             }
             break;
           case "ColorInput":

@@ -291,7 +291,7 @@ export function Landing({ theme, setTheme }: { theme: ThemeName; setTheme: (t: T
             </li>
             <li>
               <Glyph name="list-checks" size={18} />
-              <b>Answer in a picker.</b> When an agent needs your call, it opens a picker that waits for you: a ranked checklist, design variants in a live preview, a color with its contrast, marks on a screenshot, comments on a spec, or a list to put in order.
+              <b>Answer in a picker.</b> When an agent needs your call, it opens a picker that waits for you: its recommendations to choose from, each with its evidence and risk, a ranked checklist, design variants in a live preview, a color with its contrast, marks on a screenshot, comments on a spec, or a list to put in order.
             </li>
             <li>
               <Glyph name="image" size={18} />

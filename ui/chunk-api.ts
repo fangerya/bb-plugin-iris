@@ -21,6 +21,7 @@ import { imageError, literalStrings, useLoadedImage, useLoadedImages } from "./f
 import { useWipeDrag } from "./wipe";
 import { rovingTarget, useRovingGroup } from "./roving";
 import { useNow, usePausableInterval } from "./timers";
+import { hostBindsKeys, useQuestionHost } from "./question-host";
 
 export type { GlSlot } from "./gl";
 export type { ImageState } from "./files";
@@ -30,6 +31,8 @@ export { renderElementValue, renderNodes, renderValue, runCells };
 export { AppFrame, Lightbox, findComponent, options, same, useBound, useLoadedImage, useLoadedImages, useTone };
 export { inkOn, toneColor, useWipeDrag };
 export { rovingTarget, useNow, usePausableInterval, useRovingGroup };
+export { hostBindsKeys, useQuestionHost };
+export type { QuestionHost } from "./question-host";
 
 export const CHUNK_API = {
   get useEnv() { return useEnv; },
@@ -73,4 +76,6 @@ export const CHUNK_API = {
   get rovingTarget() { return rovingTarget; },
   get useNow() { return useNow; },
   get usePausableInterval() { return usePausableInterval; },
+  get useQuestionHost() { return useQuestionHost; },
+  get hostBindsKeys() { return hostBindsKeys; },
 };

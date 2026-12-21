@@ -8,11 +8,12 @@ import { type ChunkName, loadChunk } from "../chunks";
 import type { View, ViewProps } from "../render";
 import { InlineError } from "../render";
 import { Shimmer } from "./kit";
+import { ProposalsFallbackView } from "./proposals-fallback";
 
 type ChunkViews = Record<string, View>;
 const loaded = new Map<ChunkName, ChunkViews>();
 
-function lazyView(chunk: ChunkName, name: string, opts: { height: number; whenNear?: boolean; inline?: (p: ViewProps) => boolean }): View {
+function lazyView(chunk: ChunkName, name: string, opts: { height: number; whenNear?: boolean; inline?: (p: ViewProps) => boolean; fallback?: View }): View {
   function LazyView(p: ViewProps) {
     const [mod, setMod] = useState<ChunkViews | null>(() => loaded.get(chunk) ?? null);
     const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,8 @@ function lazyView(chunk: ChunkName, name: string, opts: { height: number; whenNe
         alive = false;
       };
     }, [mod, near]);
-    if (error) return <InlineError error={new Error(`this part of Iris could not load: ${error}`)} context={`<${name}>`} />;
+    // A client that cannot load the chunk still gets a usable plain version where one exists.
+    if (error) return opts.fallback ? <opts.fallback {...p} /> : <InlineError error={new Error(`this part of Iris could not load: ${error}`)} context={`<${name}>`} />;
     const Real = mod?.[`${name}View`];
     if (!Real) {
       if (opts.inline?.(p)) {
@@ -87,6 +89,7 @@ export const TimeZonesView = lazyView("tools", "TimeZones", { height: 220 });
 export const CronView = lazyView("tools", "Cron", { height: 260 });
 export const DateDiffView = lazyView("tools", "DateDiff", { height: 220 });
 export const ReleaseView = lazyView("tools", "Release", { height: 360 });
+export const ReleaseSummaryView = lazyView("tools", "ReleaseSummary", { height: 320 });
 export const BudgetView = lazyView("track", "Budget", { height: 220 });
 export const ForecastView = lazyView("track", "Forecast", { height: 340 });
 export const AccessibilityAuditView = lazyView("interact", "AccessibilityAudit", { height: 320, whenNear: true });
@@ -99,6 +102,7 @@ export const MarkUpView = lazyView("review", "MarkUp", { height: 360, whenNear: 
 export const DocReviewView = lazyView("review", "DocReview", { height: 320 });
 export const RankView = lazyView("review", "Rank", { height: 220 });
 export const ScreensView = lazyView("review", "Screens", { height: 320, whenNear: true });
+export const ProposalsView = lazyView("review", "Proposals", { height: 260, fallback: ProposalsFallbackView });
 
 /** Variants draws its Variant children itself; a stray Variant shows its content. */
 export function VariantView({ children }: { children?: ReactNode }) {

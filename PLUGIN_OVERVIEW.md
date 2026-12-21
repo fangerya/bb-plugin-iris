@@ -12,7 +12,7 @@ The agent writes a short `iris` code block in its reply, and bb draws it as a ca
 - Pin up to five live cards beside the conversation, or let the agent pin and update a status card for you. A "2 pinned" chip above the composer opens them, and bb's home page shows every thread's pins. A pin can alert you when its condition turns true (a toast and the thread marked unread; bb offers plugins no phone push).
 - Copy any card as an image: a PNG in your theme, ready to paste.
 - The agent can read back what you set in its cards, so a slider or a pick doesn't need asking twice.
-- Buttons put text in your message, and `iris_ask` opens a picker that waits for your answer, like ask mode: a ranked checklist, design variants in a live preview, a color with its contrast, marks on a screenshot, comments on a spec, or a list to put in order.
+- Buttons put text in your message, and `iris_ask` opens a picker that waits for your answer, like ask mode: the agent's recommendations to choose from, each with its evidence and risk, a ranked checklist, design variants in a live preview, a color with its contrast, marks on a screenshot, comments on a spec, or a list to put in order.
 - A live card re-reads its files every 2 seconds, so a running job's log, progress or test results fill in as they land.
 - `load("bb:...")` reads bb's own data for the card's thread: its context use, the threads it started, its pull request, commits and changes, plan usage, machines and plugins.
 - The live project cards (changes, commits, pull request, threads and environments) update the moment bb reports a change, and make no requests while nothing changes.

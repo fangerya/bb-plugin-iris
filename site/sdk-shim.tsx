@@ -165,6 +165,18 @@ export function useComposers() {
   ) as never;
 }
 
+/** The site has no waiting picker: bb binds no question shortcuts, so pickers use their own keys. */
+export function experimental_useQuestionFormHost() {
+  return {
+    density: "default" as const,
+    promptShownAbove: null,
+    shortcuts: new Map<string, { label: string; ariaKeyshortcuts: string }>(),
+    actionShortcuts: new Map<string, { label: string; ariaKeyshortcuts: string }>(),
+    registerChoiceHandler: () => () => {},
+    registerActionHandler: () => () => {},
+  };
+}
+
 export function experimental_useAppPanel() {
   return { openTab: () => toast("In bb, this opens the card in a side panel.") } as never;
 }
