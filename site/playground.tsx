@@ -4,8 +4,9 @@ import { CATALOG, GROUPS } from "../core/catalog";
 import { IrisBlock } from "../ui/block";
 import { Glyph } from "../ui/views/kit";
 import { Editor, type EditorApi } from "./editor";
-import { ESTIMATE } from "./examples";
-import { shareLink } from "./route";
+import { ESTIMATE, OPEN_SAMPLES, STRIP_SAMPLE } from "./examples";
+import { shareLink, type Surface } from "./route";
+import { OpenPreview, StripPreview } from "./surfaces";
 import { rovingKeys } from "./roving";
 import { toast } from "./sdk-shim";
 import { copyText, store } from "./share";
@@ -32,15 +33,21 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** Draws only when its source or run changes, never on the editor's own renders. */
-const Preview = memo(function Preview({ source, run }: { source: string; run: number }) {
+const Preview = memo(function Preview({ source, run, kind }: { source: string; run: number; kind: Kind }) {
+  if (kind === "strip") return <StripPreview key={run} text={source} />;
+  if (kind === "open") return <OpenPreview key={`${run}\0${source.trim()}`} path={source.trim()} />;
   return <IrisBlock key={run} source={source} streaming={false} threadId={null} mode="gallery" stateKey={null} />;
 });
 
-export default function Playground({ shared, badLink }: { shared: string | null; badLink: boolean }) {
+/** What the editor holds: a card's markup, a reply's text (the media strip), or a file's path (Open with Iris). */
+type Kind = "card" | Surface["kind"];
+
+export default function Playground({ shared, badLink, surface = null }: { shared: string | null; badLink: boolean; surface?: Surface | null }) {
+  const [kind, setKind] = useState<Kind>(() => surface?.kind ?? "card");
   // A shared link wins; otherwise the last edit in this tab comes back, so leaving the page loses nothing.
-  const [source, setSource] = useState(() => shared ?? store.get("session", DRAFT) ?? ESTIMATE);
+  const [source, setSource] = useState(() => (surface ? (surface.kind === "strip" ? surface.text : surface.path) : (shared ?? store.get("session", DRAFT) ?? ESTIMATE)));
   // On a phone one pane shows at a time: a shared link opens on the card it shares, not its markup.
-  const [view, setView] = useState<(typeof VIEWS)[number]>(() => (shared !== null ? "preview" : "edit"));
+  const [view, setView] = useState<(typeof VIEWS)[number]>(() => (shared !== null || surface ? "preview" : "edit"));
   const [width, setWidth] = useState<(typeof WIDTHS)[number]>("chat");
   const [run, setRun] = useState(0);
   const preview = useDebounced(source, PREVIEW_DELAY);
@@ -52,6 +59,7 @@ export default function Playground({ shared, badLink }: { shared: string | null;
     const later = opened.current;
     opened.current = true;
     if (shared === null) return;
+    setKind("card");
     if (later) editor.current ? editor.current.replaceAll(shared) : setSource(shared);
     setView("preview");
     // Once opened, the link's markup is the draft; Back won't bring the link's version over later edits,
@@ -65,12 +73,28 @@ export default function Playground({ shared, badLink }: { shared: string | null;
     }
   }, [badLink]);
   useEffect(() => {
+    if (kind !== "card") return;
     const t = setTimeout(() => store.set("session", DRAFT, source), 300);
     return () => clearTimeout(t);
-  }, [source]);
-  const replace = (text: string) => (editor.current ? editor.current.replaceAll(text) : setSource(text));
+  }, [source, kind]);
+  const replace = (text: string, next: Kind = "card") => {
+    setKind(next);
+    if (editor.current) editor.current.replaceAll(text);
+    else setSource(text);
+  };
+  // A strip or file link opened while the page is open: the editor takes its text.
+  // The route is read on every render, so the link is compared by its text, not its object.
+  const surfaceText = surface ? (surface.kind === "strip" ? surface.text : surface.path) : null;
+  const surfaceKind = surface?.kind ?? null;
+  const lastSurface = useRef(surfaceText);
+  useEffect(() => {
+    if (surfaceText === null || surfaceKind === null || surfaceText === lastSurface.current) return;
+    lastSurface.current = surfaceText;
+    replace(surfaceText, surfaceKind);
+    setView("preview");
+  }, [surfaceText, surfaceKind]);
   const share = () => {
-    const link = shareLink(`${location.origin}${location.pathname}`, source);
+    const link = shareLink(`${location.origin}${location.pathname}`, source, kind === "card" ? "c" : kind);
     if (!link.ok) {
       toast(`This markup is too long for a link: ${link.length.toLocaleString("en-US")} characters, and a link carries ${link.max.toLocaleString("en-US")}. Copy the markup instead.`);
       return;
@@ -93,7 +117,10 @@ export default function Playground({ shared, badLink }: { shared: string | null;
             <select
               value=""
               onChange={(e) => {
-                const c = CATALOG.find((x) => x.name === e.target.value);
+                const v = e.target.value;
+                if (v === "@strip") return replace(STRIP_SAMPLE, "strip");
+                if (v.startsWith("@open:")) return replace(v.slice(6), "open");
+                const c = CATALOG.find((x) => x.name === v);
                 if (c) replace(c.example);
               }}
               aria-label="Load a component's example"
@@ -108,6 +135,14 @@ export default function Playground({ shared, badLink }: { shared: string | null;
                   ))}
                 </optgroup>
               ))}
+              <optgroup label="Outside a card">
+                <option value="@strip">Screenshots a reply links</option>
+                {OPEN_SAMPLES.map((f) => (
+                  <option key={f} value={`@open:${f}`}>
+                    Open with Iris: {f}
+                  </option>
+                ))}
+              </optgroup>
             </select>
             <Glyph name="chevron-down" size={14} />
           </label>
@@ -123,7 +158,7 @@ export default function Playground({ shared, badLink }: { shared: string | null;
             <span>Share</span>
           </button>
         </div>
-        <Editor value={source} onChange={setSource} label="Iris markup" api={editor} />
+        <Editor value={source} onChange={setSource} label={kind === "strip" ? "A reply's text" : kind === "open" ? "A file's path" : "Iris markup"} api={editor} />
         <p className="site-play-hint" id="site-editor-hint">
           The preview renders as you type. Tab indents; press Esc, then Tab, to move on. Loading an example or starting over can be undone with Cmd+Z. <a href="#/components">Every prop is in the gallery.</a>
         </p>
@@ -146,7 +181,7 @@ export default function Playground({ shared, badLink }: { shared: string | null;
         </div>
         <div className="site-play-canvas">
           <div className="site-play-frame" data-width={width} data-iris-stage="">
-            <Preview source={preview} run={run} />
+            <Preview source={preview} run={run} kind={kind} />
           </div>
         </div>
       </section>

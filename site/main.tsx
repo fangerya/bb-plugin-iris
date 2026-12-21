@@ -200,7 +200,7 @@ function App() {
       <main id="site-main" tabIndex={-1} className={cn("site-main", route.page === "home" && "site-main-scroll")}>
         <PageLoad page={route.page}>
           <Suspense fallback={null}>
-            {route.page === "home" ? <Landing theme={theme} setTheme={setTheme} /> : route.page === "play" ? <Playground shared={route.shared} badLink={route.badLink} /> : <GalleryRoute name={route.name} />}
+            {route.page === "home" ? <Landing theme={theme} setTheme={setTheme} /> : route.page === "play" ? <Playground shared={route.shared} badLink={route.badLink} surface={route.surface ?? null} /> : <GalleryRoute name={route.name} />}
           </Suspense>
         </PageLoad>
       </main>

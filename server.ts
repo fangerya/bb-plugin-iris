@@ -20,6 +20,8 @@ import { registerRpc } from "./server/rpc";
 import { registerTools, type Rollout } from "./server/tools";
 import { workersOf } from "./server/reach";
 import { cliSpec } from "./server/cli";
+import { createStrip } from "./server/strip";
+import { keepBbPreviewDefault } from "./server/openers";
 
 export default async function plugin(bb: BbPluginApi) {
   const settings = bb.settings.define({
@@ -65,6 +67,12 @@ export default async function plugin(bb: BbPluginApi) {
       description: "Maps, place search and photos, fetched by Iris's server from OpenStreetMap, Photon and Wikimedia Commons and cached here. Off: Iris makes no web requests, maps show only their list of places and photos stay hidden.",
       default: true,
     },
+    mediaStrip: {
+      type: "boolean",
+      label: "Show linked screenshots",
+      description: "A row of thumbnails above an agent's reply for the images and videos it links. A click opens them full size; before and after pairs open side by side. Off: links stay plain links.",
+      default: true,
+    },
   });
   const initial = await settings.get();
   const stance = (initial.stance === "balanced" ? "balanced" : "eager") as Stance;
@@ -83,8 +91,10 @@ export default async function plugin(bb: BbPluginApi) {
       .catch((e: unknown) => bb.log.warn(`Iris workers setting: ${e instanceof Error ? e.message : String(e)}`));
   }
   let webLookups = initial.webLookups !== false;
+  let mediaStrip = initial.mediaStrip !== false;
   settings.onChange((next) => {
     webLookups = next.webLookups !== false;
+    mediaStrip = next.mediaStrip !== false;
     rollout = rolloutOf(next);
   });
 
@@ -98,7 +108,10 @@ export default async function plugin(bb: BbPluginApi) {
   bb.storage.migrate(db, WEB_MIGRATIONS);
   const web = createWebSource({ db, enabled: () => webLookups });
 
-  registerRpc(bb, { files, state, project, bbData, web, webLookups: () => webLookups });
+  const strip = createStrip({ bb, files, enabled: () => mediaStrip });
+  registerRpc(bb, { files, state, project, bbData, web, webLookups: () => webLookups, strip });
+  // Iris's file viewers are offered under "Open with"; bb's own preview stays each file's default.
+  void keepBbPreviewDefault(bb).catch((cause) => bb.log.warn(`Iris couldn't check the file opener picks: ${cause instanceof Error ? cause.message : String(cause)}`));
 
   const checks = createChecks({ bb, files, bbData });
   const pins = createPins({ bb, files, checks });

@@ -5,6 +5,10 @@
 import DOMPurify from "dompurify";
 import { Marked, type Tokens } from "marked";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { parseDataFile } from "../core/data";
+import { sampleUrl } from "../ui/chunks";
+import { Glyph } from "../ui/views/kit";
 
 // ---------- toast ----------
 
@@ -75,6 +79,29 @@ async function sampleDataUrl(path: string): Promise<string> {
   });
 }
 
+// The playground's stand-ins for a thread's files: screenshots a reply links (samples/strip/) and
+// files opened with Iris (samples/open/), by the path a reply or a file tab names.
+const OPEN_FIXTURES = new Set(["test-runs.csv", "events.jsonl", "page-load.har", "server.cpuprofile", "lcov.info", "settings.json", "release.iris"]);
+/** A file this big is only pretended: its size shows the viewer's too-large message. */
+const LARGE_FIXTURE = "large-export.csv";
+const LARGE_BYTES = 9_400_000;
+
+function fixtureUrl(path: string): string | null {
+  const p = path.replace(/^\$BB_THREAD_STORAGE\/+/, "").replace(/^\/+/, "");
+  const name = p.split("/").pop() ?? "";
+  if (OPEN_FIXTURES.has(name)) return new URL(`samples/open/${name}`, location.href).href;
+  if (/\.(mp4|mov)$/i.test(name)) return sampleUrl("clip");
+  if (/\.(png|jpe?g|webp|gif)$/i.test(name)) return new URL(`samples/strip/${p.split("/").map(encodeURIComponent).join("/")}`, location.href).href;
+  return null;
+}
+
+async function fixtureText(path: string): Promise<string | null> {
+  const url = fixtureUrl(path);
+  if (!url || !url.includes("samples/open/")) return null;
+  const r = await fetch(url);
+  return r.ok ? await r.text() : null;
+}
+
 const ONLY_IN_BB = "This reads a thread's live data inside bb; the playground shows sample data where it can.";
 
 async function call(name: string, input: Record<string, unknown>): Promise<unknown> {
@@ -93,20 +120,33 @@ async function call(name: string, input: Record<string, unknown>): Promise<unkno
       return { ok: true };
     case "thread_info":
       return { environmentId: null, workspacePath: null, storagePath: null, hostId: null };
-    case "load_image":
+    case "load_image": {
+      // A linked screenshot the playground has; any other image reads the bundled sample screen.
+      const fx = fixtureUrl(String(input.path ?? ""));
+      if (fx?.includes("samples/strip/") && (await fetch(fx, { method: "HEAD" })).ok) return { ok: true, dataUrl: await sampleDataUrl(fx) };
       return { ok: true, dataUrl: await sampleDataUrl("samples/screen.webp") };
+    }
     case "load_file": {
-      // Code examples read a real Iris source file; other files exist only in a bb thread.
+      // Code examples read a real Iris source file; the opened-file samples read as a thread's files would.
       const p = String(input.path ?? "");
       if (/\.(ts|tsx|js|mjs)$/.test(p)) return { ok: true, value: await (await fetch(new URL("samples/parse.ts", location.href))).text() };
+      const text = await fixtureText(p);
+      if (text !== null) return input.raw === true ? { ok: true, value: text } : parseDataFile(p, text);
       return { ok: false, error: "files load inside a bb thread" };
     }
     case "photo_search":
       return { ok: true, photo: await (await fetch(new URL("samples/photo.json", location.href))).json() };
     case "pins.list":
       return { pins: [] };
+    case "file_url": {
+      const p = String(input.path ?? "");
+      const name = p.split("/").pop() ?? "";
+      if (name === LARGE_FIXTURE) return { ok: true, url: `data:text/csv;base64,${"A".repeat(Math.ceil((LARGE_BYTES * 4) / 3))}`, via: "data", expiresAtMs: null, name };
+      const url = fixtureUrl(p);
+      if (url && (await fetch(url, { method: "HEAD" })).ok) return { ok: true, url, via: "stream", expiresAtMs: null, name };
+      return { ok: false, error: url ? "file not found" : "files load inside a bb thread" };
+    }
     case "load_model":
-    case "file_url":
     case "folder_files":
       return { ok: false, error: "files load inside a bb thread" };
     default:
@@ -181,6 +221,60 @@ export function experimental_useQuestionFormHost() {
     registerChoiceHandler: () => () => {},
     registerActionHandler: () => () => {},
   };
+}
+
+/** Iris's own settings as bb would give them: every default. */
+export function useSettings() {
+  return { values: { mediaStrip: true }, isLoading: false };
+}
+
+/** The site draws no bb timeline: every message counts as on screen. */
+export function experimental_useTimelineViewport() {
+  return null;
+}
+
+/** A stand-in for bb's lightbox: the file full size over the page, arrows between files. */
+export function experimental_ImageLightbox(props: { isOpen?: boolean; imageSrc: string | null; mediaType?: "image" | "video"; title: string; imageAlt: string; navigationStatus?: string; hasMultipleImages?: boolean; onClose(): void; onNext?(): void; onPrevious?(): void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!props.isOpen) return;
+    close.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") props.onClose();
+      else if (e.key === "ArrowRight") props.onNext?.();
+      else if (e.key === "ArrowLeft") props.onPrevious?.();
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [props]);
+  if (!props.isOpen) return null;
+  const arrow = (side: "left" | "right", fn?: () => void) =>
+    fn ? (
+      <button type="button" aria-label={side === "left" ? "Previous image" : "Next image"} onClick={(e) => (e.stopPropagation(), fn())} className={`site-lightbox-arrow site-lightbox-${side}`}>
+        <Glyph name={side === "left" ? "chevron-left" : "chevron-right"} size={18} />
+      </button>
+    ) : null;
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={props.title} className="site-lightbox" onClick={props.onClose}>
+      <div className="site-lightbox-bar" onClick={(e) => e.stopPropagation()}>
+        <span className="site-lightbox-title">{props.title}</span>
+        {props.navigationStatus ? <span className="site-lightbox-status">{props.navigationStatus}</span> : null}
+        <button ref={close} type="button" aria-label="Close" onClick={props.onClose} className="site-lightbox-close">
+          <Glyph name="x" size={17} />
+        </button>
+      </div>
+      <div className="site-lightbox-stage">
+        {!props.imageSrc ? null : props.mediaType === "video" ? <video src={props.imageSrc} controls autoPlay muted playsInline onClick={(e) => e.stopPropagation()} /> : <img src={props.imageSrc} alt={props.imageAlt} onClick={(e) => e.stopPropagation()} />}
+        {props.hasMultipleImages ? (
+          <>
+            {arrow("left", props.onPrevious)}
+            {arrow("right", props.onNext)}
+          </>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 export function experimental_useAppPanel() {

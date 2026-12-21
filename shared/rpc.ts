@@ -43,6 +43,11 @@ export const rpcContract = defineRpcContract({
     input: z.object({ threadId, path: z.string().max(2000), limit: z.number().int().min(1).max(2000).optional() }),
     output: z.custom<FolderFilesResult>(),
   },
+  /** The images and videos an agent reply links (the media strip): read from the reply's text by its seq, with stream URLs. */
+  message_media: {
+    input: z.object({ threadId, messageId: z.string().min(1).max(200), seq: z.number().int().min(0) }),
+    output: z.custom<MessageMediaResult>(),
+  },
   /** Where a thread's files live, so links can open them. */
   thread_info: {
     input: z.object({ threadId }),
@@ -107,6 +112,11 @@ export const rpcContract = defineRpcContract({
 });
 
 export type RpcContract = typeof rpcContract;
+
+/** A file a reply links: url streams it (a preview lease), or null when bb couldn't lease one and the tile asks file_url itself. */
+export type StripItem = { path: string; kind: "image" | "video"; url: string | null };
+/** settled: false while the reply may still be streaming, so the strip asks again. */
+export type MessageMediaResult = { ok: true; items: StripItem[]; settled: boolean; expiresAtMs: number | null } | { ok: false; error: string };
 
 export type FileUrlResult = { ok: true; url: string; via: "stream" | "data"; expiresAtMs: number | null; name: string } | { ok: false; error: string };
 

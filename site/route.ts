@@ -6,7 +6,13 @@ export type Route =
   | { page: "home" }
   /** name: a component's gallery id, or "" for the overview. The gallery checks that it exists. */
   | { page: "components"; name: string }
-  | { page: "play"; shared: string | null; badLink: boolean };
+  | { page: "play"; shared: string | null; badLink: boolean; surface?: Surface };
+
+/**
+ * What the playground draws besides a card: a reply's text with its media strip above it
+ * (#/play?strip=<code>), or a file opened with Iris (#/play?open=<path>).
+ */
+export type Surface = { kind: "strip"; text: string } | { kind: "open"; path: string };
 
 export const SITE_TITLE = "Iris: live, interactive UI for bb chat";
 
@@ -15,9 +21,14 @@ export function parseRoute(hash: string): Route {
   const route = hash.replace(/^#\/?/, "").replace(/\/+$/, "");
   if (!route) return { page: "home" };
   if (/^play(\?|$)/i.test(route)) {
-    const code = new URLSearchParams(route.split("?")[1] ?? "").get("c");
+    const params = new URLSearchParams(route.split("?")[1] ?? "");
+    const code = params.get("c");
     const shared = code ? decode(code) : null;
-    return { page: "play", shared: shared || null, badLink: Boolean(code) && !shared };
+    const strip = params.get("strip");
+    const open = params.get("open");
+    const text = strip ? decode(strip) : null;
+    const surface: Surface | null = text ? { kind: "strip", text } : open ? { kind: "open", path: open.slice(0, 2000) } : null;
+    return { page: "play", shared: shared || null, badLink: (Boolean(code) && !shared) || (Boolean(strip) && !text), ...(surface ? { surface } : {}) };
   }
   const sub = route.replace(/^components\/?/i, "");
   const first = sub.split("/")[0] ?? "";
@@ -39,9 +50,10 @@ export function routeTitle(route: Route): string {
 export type ShareLink = { ok: true; url: string } | { ok: false; length: number; max: number };
 
 /** A link that opens this markup in the playground, or how far it is over the limit a link carries. */
-export function shareLink(base: string, source: string): ShareLink {
+export function shareLink(base: string, source: string, param: "c" | Surface["kind"] = "c"): ShareLink {
   if (source.length > MAX_LINK_SOURCE) return { ok: false, length: source.length, max: MAX_LINK_SOURCE };
-  return { ok: true, url: `${base}#/play?c=${encode(source)}` };
+  // A card and a reply's text travel encoded; a file's path as it reads.
+  return { ok: true, url: `${base}#/play?${param}=${param === "open" ? encodeURIComponent(source.trim()) : encode(source)}` };
 }
 
 /**

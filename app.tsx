@@ -14,6 +14,9 @@ import { PinnedCardSection, PinnedChip, PinnedChipCardPart, PinnedChipDetails, P
 import { Glyph } from "./ui/views/kit";
 import { PinAlertOverlay } from "./ui/pin-alerts";
 import { surfaceBehind } from "./ui/surface";
+import { MessageMediaStrip } from "./ui/media-strip";
+import { IrisFileOpener } from "./ui/file-viewer";
+import { VIEWER_EXTENSIONS, VIEWER_FILENAMES } from "./core/file-view";
 
 function Fence({ code, language, status, index, message }: ExperimentalCodeFenceRendererProps) {
   const streaming = status === "streaming";
@@ -182,5 +185,9 @@ export default definePluginApp((app) => {
     // A palette command gets no navigate handle, so it opens the page directly.
     run: () => void window.open(`${PLAYGROUND_URL}#/play`, "_blank", "noopener,noreferrer"),
   });
+  // Screenshots and clips a reply links, as thumbnails above it (a setting turns it off).
+  app.slots.experimental_messageMetadata?.({ id: "iris-media-strip", placement: "above", component: MessageMediaStrip });
+  // An optional viewer under "Open with"; the server keeps bb's preview as each file's default.
+  app.slots.fileOpener?.({ id: "iris-viewer", title: "Iris", extensions: VIEWER_EXTENSIONS, experimental_filenames: VIEWER_FILENAMES, component: IrisFileOpener });
   app.slots.navPanel({ id: "gallery", title: PLUGIN_ID === "iris" ? "Iris" : `Iris (${PLUGIN_ID})`, icon: `${PLUGIN_ID}/mark`, path: "gallery", component: GalleryPage });
 });

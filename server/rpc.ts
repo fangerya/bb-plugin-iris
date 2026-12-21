@@ -8,6 +8,7 @@ import { rpcContract } from "../shared/rpc";
 import type { createWebSource } from "../web-source";
 import { MAX_LIST_FILES, type Files } from "./files";
 import type { createState } from "./state";
+import type { Strip } from "./strip";
 
 type Caller = { experimental_caller?: { kind: "plugin"; pluginId: string } | { kind: "client" } } | undefined;
 
@@ -33,9 +34,10 @@ export function registerRpc(
     bbData: { read(threadId: string | null, spec: string): Promise<{ ok: true; value: unknown } | { ok: false; error: string }> };
     web: ReturnType<typeof createWebSource>;
     webLookups: () => boolean;
+    strip: Strip;
   },
 ) {
-  const { files, state, project, bbData, web } = deps;
+  const { files, state, project, bbData, web, strip } = deps;
   type Handlers = Parameters<typeof bb.rpc.register<typeof rpcContract>>[1];
   const handlers: Handlers = {
       load_file: ({ threadId, path: p, raw, tail, since }, ctx) => files.loadFileSince(threadId, p, raw === true, tail === true, ctx?.experimental_signal, since),
@@ -44,6 +46,7 @@ export function registerRpc(
       load_model: ({ threadId, path: p }) => files.loadModel(threadId, p),
       file_url: ({ threadId, path: p }) => files.fileUrl(threadId, p),
       folder_files: ({ threadId, path: p, limit }) => files.folderFiles(threadId, p, Math.min(MAX_LIST_FILES, limit ?? 400)),
+      message_media: ({ threadId, messageId, seq }) => strip.messageMedia(threadId, messageId, seq),
       async thread_info({ threadId }) {
         try {
           const r = await files.threadRoots(threadId);

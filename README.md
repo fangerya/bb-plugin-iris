@@ -605,6 +605,22 @@ Every card's toolbar, and every pin, has Copy as image: the card is drawn to a P
 
 An agent can keep a card in a file and show it inline: it writes the markup to `$BB_THREAD_STORAGE/status.iris` and puts `::iris{file="$BB_THREAD_STORAGE/status.iris"}` on its own line in a reply. The card follows the file, read again every 3 seconds while it is on screen, so rewriting the file updates the card in place. A failed read keeps the last good card with a note. The same file can be pinned with `iris_pin` to keep it in view.
 
+### Screenshots a reply links, shown above it
+
+Agents link their proof as files: `shots/home.png`, `[after](out/settings-after.webp)`, `$BB_THREAD_STORAGE/run.mp4`. When an agent reply links images or videos (png, jpg, jpeg, webp, gif, mp4, mov; workspace paths, absolute paths or thread storage), Iris draws a row of thumbnails above the reply, in every thread, including worker threads that never learned Iris. A click opens bb's own lightbox with arrows between the files. Two files that pair up, `x-before.png` and `x-after.png` or `before/x.png` and `after/x.png`, share one tile that opens them side by side in Compare.
+
+- Nothing is drawn for a reply that links no such file, or whose own Iris card already shows them. Markdown image embeds (`![alt](x.png)`) stay with bb, which draws them itself.
+- At most a dozen thumbnails, then a "+N" tile that opens the rest in the lightbox. A file that is missing or can't be read leaves no tile.
+- Nothing is read for replies that aren't on screen. Each reply's text is read once, by its message id, and remembered; videos stream with byte ranges instead of loading whole.
+- Files load from the same places as every card: the thread's workspace, its thread storage and the thread storage of threads in the same project.
+- The `mediaStrip` setting turns it off.
+
+### Open data files with Iris
+
+Iris is an optional viewer under a file tab's **Open with** menu. It draws CSV, TSV and JSON Lines files as a [DataGrid](https://vburojevic.github.io/bb-plugin-iris/#/DataGrid), HAR files as a [Waterfall](https://vburojevic.github.io/bb-plugin-iris/#/Waterfall), `.cpuprofile` files as a [Flamegraph](https://vburojevic.github.io/bb-plugin-iris/#/Flamegraph), `lcov.info` as [Coverage](https://vburojevic.github.io/bb-plugin-iris/#/Coverage), JSON as a [Json](https://vburojevic.github.io/bb-plugin-iris/#/Json) tree, and a `.iris` file as the card it holds, following the file as it changes.
+
+bb's own preview stays the default for each of these files: at load, Iris sets bb's preview as the pick for any of them you haven't picked yet, once, and never changes a pick you made. To make Iris the default for a type, pick it in Settings, Files, File openers. A file too large to draw (over 8 MB, or 2 MB for JSON) says its size and offers bb's preview instead. Iris opens files that belong to a thread; try the viewers on sample files in the [playground](https://vburojevic.github.io/bb-plugin-iris/#/play?open=test-runs.csv).
+
 ### Read back what the person set, and set it
 
 `iris_cards` (or `bb iris cards [--json]`, or the `cards.list` RPC) lists the thread's cards, newest last, with what the person set in each: a slider's value, a pick, typed notes, stored values. An agent can act on a card's state without asking again.
@@ -688,6 +704,7 @@ Iris reaches the threads you read, at a size that fits them. Every visible top-l
 | `skipPlugins` | Plugin ids, comma-separated, whose threads skip Iris | empty |
 | `statusRow` | Show the status card (`iris_status`) in one line under the thread's header | `false` |
 | `webLookups` | Maps, place search and photos through Iris's server (OpenStreetMap, Photon, Wikimedia Commons) | `true` |
+| `mediaStrip` | Thumbnails above an agent reply for the images and videos it links | `true` |
 
 Change one with `bb plugin config iris set <key> <value>`, then `bb plugin reload iris`.
 
