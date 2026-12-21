@@ -6,12 +6,15 @@ const warnings = (src: string) => check(src).issues.filter((i) => i.severity ===
 
 describe("shape hints", () => {
   it("point a before and after table at Delta, with its own column names", () => {
-    const w = warnings('<Table rows={[{ case: "cold start", before: 1840, after: 1210 }, { case: "size", before: 48, after: 51 }]} />');
+    // Drawn as Delta already, so the hint says so; with fit={false} it still names the rewrite.
+    const drawn = warnings('<Table rows={[{ case: "cold start", before: 1840, after: 1210 }, { case: "size", before: 48, after: 51 }]} />');
+    expect(drawn.join("\n")).toContain("already draws it as <Delta>");
+    const w = warnings('<Table fit={false} rows={[{ case: "cold start", before: 1840, after: 1210 }, { case: "size", before: 48, after: 51 }]} />');
     expect(w.join("\n")).toContain("<Delta rows={rows.map((r) => ({ label: r.case, before: r.before, after: r.after }))}");
     expect(check('<Table rows={[{ case: "a", before: 1, after: 2 }]} />').ok).toBe(true);
   });
   it("point screenshot pairs at CompareGrid", () => {
-    expect(shapeHint("Table", { rows: [{ screen: "Home", before: "b/home.png", after: "a/home.png" }] })).toContain("<CompareGrid pairs={rows.map((r) => ({ ref: r.before, cand: r.after, label: r.screen }))}");
+    expect(shapeHint("Table", { rows: [{ screen: "Home", before: "b/home.png", after: "a/home.png" }, { screen: "Settings", before: "b/settings.png", after: "a/settings.png" }] })).toContain("<CompareGrid pairs={rows.map((r) => ({ ref: r.before, cand: r.after, label: r.screen }))}");
   });
   it("point check, result and basis at Acceptance", () => {
     expect(shapeHint("Table", { rows: [{ check: "Toggle in settings", result: "passed", basis: "shots/toggle.png" }] })).toContain("<Acceptance criteria={rows.map((r) => ({ name: r.check, status: r.result, note: r.basis }))}");

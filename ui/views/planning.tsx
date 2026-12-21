@@ -1,6 +1,7 @@
 import { toneColor } from "../palette";
 import { useMemo, useState } from "react";
 import { toText } from "../../core/evaluate";
+import { ROLLUP_MIN_ROWS, STATUS_LABEL, orderStatus, statusCounts, statusKey } from "../../core/status";
 import { useEnv } from "../env";
 import type { ViewProps } from "../render";
 import { Chip, Glyph, cn, num, str } from "./kit";
@@ -474,33 +475,57 @@ export function CalendarView({ props }: ViewProps) {
   );
 }
 
-const STATUS_TONE: Record<string, string> = { "on-track": "good", "at-risk": "warn", "off-track": "bad", blocked: "bad", "not-started": "neutral", done: "info" };
-const STATUS_LABEL: Record<string, string> = { "on-track": "On track", "at-risk": "At risk", "off-track": "Off track", blocked: "Blocked", "not-started": "Not started", done: "Done" };
+const STATUS_TONE: Record<string, string> = { "on-track": "good", "at-risk": "warn", "off-track": "bad", blocked: "bad", waiting: "warn", "not-started": "neutral", done: "neutral" };
 
 export function StatusView({ props }: ViewProps) {
   const env = useEnv();
-  const items = list(props.items);
+  const given = useMemo(() => list(props.items), [props.items]);
+  const items = useMemo(() => orderStatus(given, str(props.order) === "given" ? "given" : "status"), [given, props.order]);
+  const counts = given.length >= ROLLUP_MIN_ROWS ? statusCounts(given) : [];
   return (
-    <ul className="[&>li+li]:border-t [&>li+li]:border-border/70">
-      {items.map((i, k) => {
-        const status = toText(i.status);
-        const tone = STATUS_TONE[status] ?? "neutral";
-        const progress = num(i.progress);
-        return (
-          <li key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2">
-            <div className="min-w-0">
-              <div className="break-words text-[13.5px] font-medium">{toText(i.name)}</div>
-              <div className="break-words text-xs leading-snug text-muted-foreground">{[str(i.owner), str(i.due) ? `due ${str(i.due)}` : undefined, str(i.note)].filter(Boolean).join(", ")}</div>
-            </div>
-            <Chip tone={tone}>{STATUS_LABEL[status] ?? status}</Chip>
-            {progress != null ? (
-              <div className="col-span-2 h-1 overflow-hidden rounded-full bg-muted">
-                <div className="iris-bar h-full rounded-full" style={{ width: `${Math.min(100, progress)}%`, background: env.palette.tone[tone as keyof typeof env.palette.tone] }} />
+    <div className="min-w-0">
+      {counts.length ? (
+        // One line that says where it stands before the first row; what needs the reader keeps its tone.
+        <p className="mb-1 text-[12.5px] leading-snug text-muted-foreground">
+          {counts.map((c, k) => {
+            const tone = STATUS_TONE[c.key];
+            const loud = tone === "bad" || tone === "warn";
+            return (
+              <span key={c.key}>
+                {k ? ", " : null}
+                <span className={cn("tabular-nums", loud && "font-medium")} style={loud ? { color: toneColor(env.palette, tone) ?? undefined } : undefined}>
+                  {c.count} {c.label.toLowerCase()}
+                </span>
+              </span>
+            );
+          })}
+        </p>
+      ) : null}
+      <ul className="[&>li+li]:border-t [&>li+li]:border-border/70">
+        {items.map((i, k) => {
+          const status = statusKey(i.status);
+          const tone = STATUS_TONE[status] ?? "neutral";
+          const progress = num(i.progress);
+          const done = status === "done";
+          return (
+            <li key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2">
+              <div className="min-w-0">
+                <div className="break-words text-[13.5px] font-medium">{toText(i.name)}</div>
+                <div className="break-words text-xs leading-snug text-muted-foreground">{[str(i.owner), str(i.due) ? `due ${str(i.due)}` : undefined, str(i.note)].filter(Boolean).join(", ")}</div>
               </div>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+              {/* Done is quiet: a neutral check, so the eye goes to what still moves. */}
+              <Chip tone={done ? undefined : tone} icon={done ? "check" : undefined}>
+                {STATUS_LABEL[status] ?? toText(i.status)}
+              </Chip>
+              {progress != null ? (
+                <div className="col-span-2 h-1 overflow-hidden rounded-full bg-muted">
+                  <div className="iris-bar h-full rounded-full" style={{ width: `${Math.min(100, progress)}%`, background: env.palette.tone[tone as keyof typeof env.palette.tone] }} />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

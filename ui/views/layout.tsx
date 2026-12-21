@@ -1,4 +1,4 @@
-import { Children, createContext, isValidElement, useContext, useState, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ElementNode } from "../../core/ast";
 import { findComponent } from "../../core/catalog/runtime";
 import { useEnv } from "../env";
@@ -43,7 +43,8 @@ export function CardView({ props, children, node }: ViewProps) {
           <div className="min-w-[7.5rem] flex-1 basis-0">
             {/* On a phone the title may take two lines and the status moves under it, so the toolbar never squeezes the title to a few letters. */}
             {title ? <h3 className="line-clamp-2 text-[14px] font-semibold leading-snug @lg/iris:line-clamp-none @lg/iris:truncate">{title}</h3> : null}
-            {subtitle ? <p className="truncate text-[12.5px] leading-snug text-muted-foreground">{subtitle}</p> : null}
+            {/* A subtitle is often a sentence: it takes up to three lines rather than ending in an ellipsis. */}
+            {subtitle ? <p className="line-clamp-3 break-words text-[12.5px] leading-snug text-muted-foreground">{subtitle}</p> : null}
             {status ? (
               <div className="mt-0.5 @lg/iris:hidden">
                 <CardStatus state={state} text={status} />
@@ -141,12 +142,21 @@ export function TabsView({ props, node, scope }: ViewProps) {
   };
   // Arrow keys move between tabs and show each one (automatic activation).
   const roving = useRovingGroup({ count: labels.length, active, onMove: pick });
+  // Labels are never cut: a row of tabs wider than the card scrolls sideways, and the open tab scrolls into view.
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current;
+    const tab = el?.children[active] as HTMLElement | undefined;
+    if (!el || !tab || el.scrollWidth <= el.clientWidth) return;
+    const left = tab.offsetLeft - el.offsetLeft;
+    if (left < el.scrollLeft || left + tab.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollTo({ left: Math.max(0, left - 16), behavior: "smooth" });
+  }, [active]);
   if (!tabs.length) return null;
   const tabId = (k: number) => `${roving.id}-tab-${k}`;
   const panelId = `${roving.id}-panel`;
   return (
     <div className="min-w-0">
-      <div role="tablist" {...roving.group} className="iris-scroll-x mb-3 flex gap-5 overflow-x-auto border-b border-border">
+      <div ref={strip} role="tablist" {...roving.group} className="iris-scroll-x mb-3 flex gap-5 overflow-x-auto border-b border-border">
         {labels.map((l, k) => (
           <button
             key={k}

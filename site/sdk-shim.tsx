@@ -361,6 +361,11 @@ export function experimental_Diff({ patch }: { patch: string; path?: string; vie
   );
 }
 
+/** bb's wide block lets a chat block grow past the text column; the site has no column to grow past, so it draws the child as is. */
+export function experimental_WideBlock({ children, className }: { fit: "content" | "fill"; className?: string; children: ReactNode }) {
+  return <div className={className}>{children}</div>;
+}
+
 export function definePluginApp<T>(fn: T): T {
   return fn;
 }

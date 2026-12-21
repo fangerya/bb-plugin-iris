@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { proseColumn, wrapsColumn } from "../../core/table-layout";
+import { proseColumn, stackLayout, statusColumn, statusTone, wrapsColumn } from "../../core/table-layout";
+import { findComponent } from "../../core/catalog/runtime";
+import { useWideRequest } from "../wide";
 import { betterWay } from "../../core/better";
 import { defaultCompare, isElementValue, isFnValue, isPendingValue, toText } from "../../core/evaluate";
 import { useEnv } from "../env";
@@ -24,8 +26,12 @@ interface Column {
   fluid?: boolean;
   /** Prose: wraps over as many lines as it needs instead of being cut to one. */
   wrap?: boolean;
-  /** Mostly sentences: the row's main text, which leads each block when rows stack. */
+  /** Mostly sentences: the row's main text, which reads under the row's name when rows stack. */
   prose?: boolean;
+  /** Short status-like values: chips on a stacked row's heading. */
+  status?: boolean;
+  /** Average length of its text values. */
+  avg?: number;
 }
 
 function normalizeRows(rows: unknown, columns: unknown): { rows: Record<string, unknown>[]; cols: Column[] } {
@@ -74,8 +80,14 @@ function normalizeRows(rows: unknown, columns: unknown): { rows: Record<string, 
   if (fluid && rawLength(fluid) >= 16) fluid.fluid = true;
   // Sentences wrap; short values, IDs and paths stay on one line.
   for (const c of cols) {
-    if (c.render || c.format || c.align !== "left") continue;
+    if (c.format || c.align !== "left") continue;
     const values = objects.slice(0, 50).map((r) => r[c.key]);
+    // Badges in every cell, short values in a status column, or a toned column: chips when rows stack.
+    const filled = values.filter((v) => v != null && v !== "");
+    const badges = filled.length > 0 && filled.every((v) => isElementValue(v) && findComponent(v.node.name)?.name === "Badge");
+    if (badges || (!c.render && statusColumn(c.label, values, c.tone != null))) c.status = true;
+    if (c.render) continue;
+    c.avg = rawLength(c);
     if (wrapsColumn(values)) c.wrap = true;
     if (proseColumn(values)) c.prose = true;
   }
@@ -94,6 +106,7 @@ function withTableDep(measured: { key: object; width: number } | null, key: obje
 
 export function TableView({ props }: ViewProps) {
   const env = useEnv();
+  const wide = useWideRequest();
   const pending = isPendingValue(props.rows);
   const { rows, cols } = useMemo(() => (pending ? { rows: [], cols: [] } : normalizeRows(props.rows, props.columns)), [props.rows, props.columns, pending]);
   const initialSort = str(props.sort);
@@ -147,7 +160,11 @@ export function TableView({ props }: ViewProps) {
     setCut((prev) => (prev.size === next.size && [...next].every((k) => prev.has(k)) ? prev : next));
     // Only stacked rows read this; a table that fits skips the second render it would cost. Decided
     // from this measure, not the last render, so a table that starts stacking now records it too.
-    if (width > 0 && cols.length >= 3 && needed > width + 4) setMeasured((prev) => (prev?.key === measureKey && prev.width === width ? prev : { key: measureKey, width }));
+    if (width > 0 && cols.length >= 2 && needed > width + 4) {
+      setMeasured((prev) => (prev?.key === measureKey && prev.width === width ? prev : { key: measureKey, width }));
+      // In chat on a desktop, the block grows past the text column so the columns fit (bb caps how far).
+      wide?.(needed - width);
+    }
     // withTable: the table mounting again (new rows, a new width) is what needs measuring.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measureKey, open, width, pending, withTableDep(measured, measureKey, width)]);
@@ -160,7 +177,7 @@ export function TableView({ props }: ViewProps) {
   };
   // Stack only when the columns really don't fit: the table, laid out at full width even while
   // hidden, reports how wide it has to be.
-  const stacked = width > 0 && cols.length >= 3 && need > width + 4;
+  const stacked = width > 0 && cols.length >= 2 && need > width + 4;
   stackedRef.current = stacked;
   // Stacked and already measured for these rows at this width: the hidden table can stay out of
   // the tree. A new width brings it back for one measure, so a widened card can unstack.
@@ -302,37 +319,48 @@ function Cell({ col, row, open = false }: { col: Column; row: Record<string, unk
   );
 }
 
-/** One block per row: the row's main text first, then every other column as a label and its value. */
+/**
+ * One block per row: the row's number, name and status chips on one line, its sentence under them,
+ * then every other column as a label and its value.
+ */
 function StackedRows({ cols, rows, onRowClick }: { cols: Column[]; rows: Record<string, unknown>[]; onRowClick: ((r: Record<string, unknown>) => void) | null }) {
-  const lead = cols.find((c) => c.fluid) ?? cols.find((c) => c.prose) ?? cols.find((c) => c.align === "left") ?? cols[0];
-  const index = cols[0] !== lead && cols[0].align === "right" && /^(#|no\.?|n|rank)$/i.test(cols[0].label) ? cols[0] : null;
-  const rest = cols.filter((c) => c !== lead && c !== index);
+  const { index, head, chips, body, rest } = useMemo(() => stackLayout(cols), [cols]);
   return (
     <ul className="divide-y divide-border/60">
       {rows.map((r, k) => (
         <li
           key={k}
-          className={cn("py-2.5 first:pt-0.5", onRowClick && "cursor-pointer outline-none focus-visible:bg-state-hover")}
+          className={cn("grid gap-x-2 py-2.5 first:pt-0.5", index ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-1", onRowClick && "cursor-pointer outline-none focus-visible:bg-state-hover")}
           onClick={onRowClick ? () => onRowClick(r) : undefined}
           onKeyDown={onRowClick ? (e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onRowClick(r)) : undefined}
           tabIndex={onRowClick ? 0 : undefined}
         >
-          <div className="flex gap-2 text-[13px] leading-snug" style={{ overflowWrap: "anywhere" }}>
-            {index ? <StackedValue col={index} row={r} className="shrink-0 tabular-nums text-muted-foreground" /> : null}
-            <StackedValue col={lead} row={r} className="min-w-0" />
+          {index ? <StackedValue col={index} row={r} className="text-[13px] leading-snug tabular-nums text-muted-foreground" /> : null}
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-start gap-2 text-[13px] leading-snug">
+              <StackedValue col={head} row={r} className={cn("min-w-0 flex-1", body && "font-medium")} />
+              {chips.length ? (
+                <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                  {chips.map((c) => (
+                    <StackedChip key={c.key} col={c} row={r} />
+                  ))}
+                </span>
+              ) : null}
+            </div>
+            {body ? <StackedValue col={body} row={r} className="mt-1 block text-[13px] leading-snug" /> : null}
+            {rest.length ? (
+              <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+                {rest.map((c) => (
+                  <div key={c.key} className="flex min-w-0 max-w-full items-baseline gap-1.5">
+                    <dt className="shrink-0 text-muted-foreground">{c.label}</dt>
+                    <dd className="min-w-0" style={{ overflowWrap: "anywhere" }}>
+                      <StackedValue col={c} row={r} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
           </div>
-          {rest.length ? (
-            <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-              {rest.map((c) => (
-                <div key={c.key} className="flex min-w-0 max-w-full items-baseline gap-1.5">
-                  <dt className="shrink-0 text-muted-foreground">{c.label}</dt>
-                  <dd className="min-w-0" style={{ overflowWrap: "anywhere" }}>
-                    <StackedValue col={c} row={r} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
         </li>
       ))}
     </ul>
@@ -342,7 +370,25 @@ function StackedRows({ cols, rows, onRowClick }: { cols: Column[]; rows: Record<
 function StackedValue({ col, row, className }: { col: Column; row: Record<string, unknown>; className?: string }) {
   const { content, color } = useCellContent(col, row);
   return (
-    <span className={className} style={color ? { color } : undefined}>
+    <span className={className} style={{ overflowWrap: "anywhere", ...(color ? { color } : {}) }}>
+      {content}
+    </span>
+  );
+}
+
+/** A status value as a chip: in the card's tone for the column, else the tone the word carries, else quiet. A Badge draws itself. */
+function StackedChip({ col, row }: { col: Column; row: Record<string, unknown> }) {
+  const env = useEnv();
+  const { content, color, value } = useCellContent(col, row);
+  if (value == null || value === "") return null;
+  if (isElementValue(value) || col.render) return <span className="inline-flex">{content}</span>;
+  const ink = color ?? toneColor(env.palette, statusTone(value)) ?? undefined;
+  return (
+    <span
+      className={cn("inline-flex h-5 max-w-full items-center truncate rounded-full px-2 text-[11.5px] font-medium leading-none", !ink && "bg-muted text-muted-foreground")}
+      style={ink ? { background: `color-mix(in oklab, ${ink} 14%, transparent)`, color: ink } : undefined}
+      title={col.label}
+    >
       {content}
     </span>
   );

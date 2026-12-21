@@ -60,6 +60,7 @@ export const MEDIA = [
       columns: p.num("Fixed column count; default fits as many as the width allows"),
       aspect: p.oneOf(["square", "landscape", "portrait", "natural"], "Thumbnail shape; images are shown whole inside it; natural keeps each image's own", { def: "landscape" }),
       title: p.str("Caption above the grid"),
+      fit: p.bool("Shots captioned by device (iPhone, iPad, Mac) are drawn as Screens, and one before and after pair as Compare. false keeps the grid", { def: true }),
     },
     children: "none",
     example: `<Gallery images={[

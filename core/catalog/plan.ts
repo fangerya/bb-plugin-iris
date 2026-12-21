@@ -90,8 +90,11 @@ export const PLANNING = [
   component({
     name: "Status",
     group: "Planning",
-    summary: "Health of several workstreams: on track, at risk, off track, done.",
-    props: { items: p.list("Workstreams", "{name, status: on-track|at-risk|off-track|blocked|not-started|done, progress?: number, owner?, due?, note?}[]", { required: true }) },
+    summary: "Health of several workstreams: on track, at risk, off track, done. Above three rows it opens with a count of each status, and rows needing attention (blocked, off track, at risk, waiting) come first, done last.",
+    props: {
+      items: p.list("Workstreams", "{name, status: on-track|at-risk|off-track|blocked|waiting|not-started|done, progress?: number, owner?, due?, note?}[]", { required: true }),
+      order: p.oneOf(["status", "given"], "status: what needs attention first, done last; given: the order of items", { def: "status" }),
+    },
     children: "none",
     example: `<Status items={[{ name: "Iris engine", status: "on-track", progress: 60 }, { name: "Components", status: "at-risk", note: "Charts slipped a day" }]} />`,
     aliases: ["Health", "Workstreams"],

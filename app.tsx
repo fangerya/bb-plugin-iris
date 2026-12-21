@@ -7,6 +7,7 @@ import { PLAYGROUND_URL } from "./shared/playground";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AppFrame } from "./ui/app-frame";
 import { IrisBlock } from "./ui/block";
+import { WideFence } from "./ui/wide";
 import { GalleryPage } from "./ui/gallery";
 import { FileCardDirective, shortHash } from "./ui/file-card";
 import { PinnedCardSection, PinnedChip, PinnedChipCardPart, PinnedChipDetails, PinnedHome, PinnedInfoSection, usePinnedChipVisible } from "./ui/pins";
@@ -18,7 +19,12 @@ function Fence({ code, language, status, index, message }: ExperimentalCodeFence
   const streaming = status === "streaming";
   const stateKey = `${message.id}#${language}#${index}`;
   if (language.endsWith("-app") || language.endsWith("-react")) return <AppFrame source={code} streaming={streaming} threadId={message.threadId} stateKey={stateKey} kind={language.endsWith("-react") ? "react" : "html"} />;
-  return <IrisBlock source={code} streaming={streaming} threadId={message.threadId} mode="fence" stateKey={stateKey} language={language} />;
+  // A Table that would stack or scroll in the text column asks the block to grow past it (desktop only).
+  return (
+    <WideFence>
+      <IrisBlock source={code} streaming={streaming} threadId={message.threadId} mode="fence" stateKey={stateKey} language={language} />
+    </WideFence>
+  );
 }
 
 /** What iris_ask sends: the picker's markup (or an HTML or React app) and its title. */

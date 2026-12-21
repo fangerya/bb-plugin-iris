@@ -61,7 +61,8 @@ export function MetricView({ props }: ViewProps) {
   const value = isPendingValue(props.value) ? null : fmt(props.value, props.format);
   return (
     <div className="min-w-0">
-      <div className="truncate text-xs text-muted-foreground">{str(props.label)}</div>
+      {/* A long label wraps instead of losing its end to an ellipsis. */}
+      <div className="break-words text-xs leading-snug text-muted-foreground">{str(props.label)}</div>
       <div className="mt-0.5 flex min-w-0 items-baseline gap-2">
         {value === null ? (
           <Shimmer className="h-7 w-20" />
@@ -131,9 +132,10 @@ export function KeyValueView({ props }: ViewProps) {
 function KVRow({ label, value, tone, format }: { label: string; value: unknown; tone?: unknown; format?: unknown }) {
   const color = useTone(tone);
   return (
+    // A long value wraps under itself, right-aligned, instead of ending in an ellipsis; a long label may take half the row.
     <div className="flex min-w-0 items-baseline justify-between gap-4 border-b border-border/70 py-1.5 last:border-b-0">
-      <dt className="shrink-0 text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 truncate text-right text-[13px] tabular-nums" style={color ? { color } : undefined}>
+      <dt className="max-w-[50%] shrink-0 break-words text-[13px] leading-snug text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right text-[13px] leading-snug tabular-nums" style={{ overflowWrap: "anywhere", textWrap: "pretty", ...(color ? { color } : {}) }}>
         {isElementValue(value) ? renderElementValue(value) : format ? fmt(value, format) : renderValue(value)}
       </dd>
     </div>

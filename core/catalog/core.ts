@@ -280,6 +280,7 @@ export const DATA = [
       dense: p.bool("Tighter rows"),
       onRowClick: p.on("What clicking a row does: (row) => openFile(row.file)"),
       bind: p.bind("Optional state that holds the selected row", { required: false }),
+      fit: p.bool("Rows that only read one way are drawn as that component: checks with pass or fail as Acceptance, numbers before and after as Delta, one before and after screenshot pair as Compare. false keeps the Table", { def: true }),
     },
     children: "none",
     example: `<Table rows={[\n  { pkg: "zod", current: "3.25.76", latest: "4.1.12", jump: "major" },\n  { pkg: "react", current: "19.2.0", latest: "19.3.1", jump: "minor" },\n]} columns={["pkg", "current", "latest", { key: "jump", label: "Jump", tone: (v) => v == "major" ? "bad" : "warn" }]} />`,

@@ -5,6 +5,7 @@ import { toneColor } from "../palette";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { isPendingValue, toText } from "../../core/evaluate";
 import { useEnv } from "../env";
+import { labelRoom, wrapLabel } from "../../core/label-wrap";
 import { assignColors, type Palette } from "../palette";
 import type { ViewProps } from "../render";
 import { Shimmer, cn, fmt, num, str, useRovingGroup } from "./kit";
@@ -282,21 +283,44 @@ function cartesianGeometry(props: Record<string, unknown>, model: Model, type: s
   lo = Math.min(lo, yt[0]);
   hi = Math.max(hi, yt[yt.length - 1]);
   const labelW = Math.min(90, Math.max(28, ...yt.map((t) => fmt(t, props.format).length * 6.4 + 8)));
-  const xLabelW = horizontal ? Math.min(140, Math.max(40, ...model.xs.map((x) => fmt(x, props.xFormat).length * 6.4 + 8))) : 0;
-  const L = horizontal ? xLabelW : labelW;
+  // Category labels wrap over up to three lines instead of ending in an ellipsis. Horizontal bars
+  // give their labels a gutter up to 38% of the chart; vertical axes give each shown label its slot.
+  const xText = model.xs.map((x) => fmt(x, props.xFormat));
   const R = 10;
   const T = 10;
-  const B = horizontal ? 22 : 24;
   const W = width;
   const H = height;
-  const plotW = W - L - R;
-  const plotH = H - T - B;
+  let xLines: string[][];
+  let L: number;
+  let B: number;
+  let plotW: number;
+  let plotH: number;
+  let every: number;
+  if (horizontal) {
+    B = 22;
+    plotH = H - T - B;
+    const fits = Math.max(1, Math.min(3, Math.floor((plotH / Math.max(1, n) - 4) / 12)));
+    const gutter = Math.max(90, Math.min(200, W * 0.38)) - 10;
+    xLines = xText.map((t) => wrapLabel(t, gutter, fits, textWidth));
+    L = Math.max(40, Math.ceil(Math.max(0, ...xLines.flat().map(textWidth))) + 10);
+    plotW = W - L - R;
+    const lines = Math.max(1, ...xLines.map((l) => l.length));
+    every = Math.max(1, Math.ceil((n * Math.max(23, lines * 12 + 8)) / plotH));
+  } else {
+    L = labelW;
+    plotW = W - L - R;
+    const slot = bars ? plotW / Math.max(1, n) : plotW / Math.max(1, n - 1);
+    // Label every k-th x so labels never touch: each wants at least its longest word (or 46 px), at most 120 px.
+    every = Math.max(1, Math.ceil((labelRoom(xText, 46, 120, textWidth) + 12) / Math.max(1, slot)));
+    const room = Math.max(40, slot * every - 8);
+    xLines = xText.map((t) => wrapLabel(t, room, 3, textWidth));
+    const lines = Math.max(1, ...xLines.filter((_, k) => k % every === 0 || k === n - 1).map((l) => l.length));
+    B = 24 + 13 * (lines - 1);
+    plotH = H - T - B;
+  }
   const val = (v: number) => (horizontal ? L + ((v - lo) / (hi - lo || 1)) * plotW : T + plotH - ((v - lo) / (hi - lo || 1)) * plotH);
   const band = (horizontal ? plotH : plotW) / n;
   const pos = (k: number) => (bars ? (horizontal ? T : L) + band * k + band / 2 : (horizontal ? T : L) + (n === 1 ? (horizontal ? plotH : plotW) / 2 : (k * (horizontal ? plotH : plotW)) / (n - 1)));
-  // Label every k-th x so labels never touch: horizontal axes need room for the longest one.
-  const labelPx = horizontal ? 23 : Math.max(46, Math.min(14, Math.max(...model.xs.map((x) => fmt(x, props.xFormat).length))) * 6.4 + 14);
-  const every = Math.max(1, Math.ceil((n * labelPx) / (horizontal ? plotH : plotW)));
   // Labels of x annotations drop to a second (third...) line when they would overlap another label,
   // including a y annotation's label at the right edge; labels with no room left inside the plot are hidden.
   const labelRow = new Map<number, number>();
@@ -404,7 +428,7 @@ function cartesianGeometry(props: Record<string, unknown>, model: Model, type: s
     const area = showArea ? `${line} L${pts[pts.length - 1][0]} ${val(Math.max(lo, 0))} L${pts[0][0]} ${val(Math.max(lo, 0))} Z` : null;
     return { kind: "line", key: s.key, color: s.color, si, line, area, pts };
   });
-  return { horizontal, bars, stacked, n, lo, hi, yt, L, R, T, B, W, H, plotW, plotH, val, band, pos, every, labelRow, notes, shapes };
+  return { horizontal, bars, stacked, n, lo, hi, yt, L, R, T, B, W, H, plotW, plotH, val, band, pos, every, labelRow, notes, shapes, xLines };
 }
 
 function Cartesian({ props, model, type, width, height, brush }: { props: Record<string, unknown>; model: Model; type: string; width: number; height: number; brush: Brush | null }) {
@@ -423,7 +447,7 @@ function Cartesian({ props, model, type, width, height, brush }: { props: Record
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model, type, width, height, props.stacked, props.yMin, props.yMax, sig(props.format), sig(props.xFormat), annotationsKey],
   );
-  const { horizontal, bars, stacked, n, lo, yt, L, R, T, W, H, plotW, plotH, val, band, pos, every, labelRow, notes, shapes } = geo;
+  const { horizontal, bars, stacked, n, lo, yt, L, R, T, B, W, H, plotW, plotH, val, band, pos, every, labelRow, notes, shapes, xLines } = geo;
   const highlight = props.highlight != null ? model.xs.findIndex((x) => toText(x) === toText(props.highlight)) : -1;
   const active = hover ?? kbd ?? (highlight >= 0 ? highlight : null);
 
@@ -512,12 +536,22 @@ function Cartesian({ props, model, type, width, height, brush }: { props: Record
         {model.xs.map((x, k) =>
           k % every === 0 || (k === n - 1 && (n - 1) % every > every / 2) ? (
             horizontal ? (
-              <text key={k} x={L - 8} y={pos(k) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
-                {truncate(fmt(x, props.xFormat), 22)}
+              <text key={k} x={L - 8} y={pos(k) + 4 - (xLines[k].length - 1) * 6} textAnchor="end" className="fill-muted-foreground text-[11px]">
+                <title>{fmt(x, props.xFormat)}</title>
+                {xLines[k].map((line, i) => (
+                  <tspan key={i} x={L - 8} dy={i ? 12 : 0}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             ) : (
-              <text key={k} x={pos(k)} y={H - 6} textAnchor={edgeAnchor(pos(k), truncate(fmt(x, props.xFormat), 14).length * 3.3, W)} className="fill-muted-foreground text-[11px]">
-                {truncate(fmt(x, props.xFormat), 14)}
+              <text key={k} x={pos(k)} y={H - B + 18} textAnchor={edgeAnchor(pos(k), Math.max(...xLines[k].map(textWidth)) / 2, W)} className="fill-muted-foreground text-[11px]">
+                <title>{fmt(x, props.xFormat)}</title>
+                {xLines[k].map((line, i) => (
+                  <tspan key={i} x={pos(k)} dy={i ? 13 : 0}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             )
           ) : null,

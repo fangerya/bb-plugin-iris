@@ -8,6 +8,7 @@ import { ALL_TAG_NAMES, findComponent, type RuntimeComponent as ComponentSpec } 
 import { type ElementValue, IrisError, type Scope, isActionValue, isElementValue, isFnValue, isPendingValue, toText } from "../core/evaluate";
 import { DECLARATION_TAGS, asIrisError, position } from "../core/program";
 import { stableProps } from "../core/stable";
+import { type Fit, fitShape } from "../core/shape-hints";
 import { collapse, dedent, didYouMean } from "../core/text";
 import { useEnv } from "./env";
 import { Prose } from "./views/prose";
@@ -70,14 +71,16 @@ export function ElementView({ node, scope }: { node: ElementNode; scope: Scope }
   const lastProps = useRef<Record<string, unknown> | null>(null);
   if (DECLARATION_TAGS.has(node.name)) return null;
   if (node.name === "") return <>{renderNodes(node.children, scope)}</>;
-  const spec = findComponent(node.name);
+  let spec = findComponent(node.name);
   if (!spec) {
     const hint = didYouMean(node.name, ALL_TAG_NAMES);
     return <InlineError error={new IrisError(`<${node.name}> is not an Iris component${hint ? `. Did you mean <${hint}>?` : ""}`, node.start, node.end)} />;
   }
-  const View = VIEWS[spec.name];
+  let View = VIEWS[spec.name];
   if (!View) return <InlineError error={new IrisError(`<${spec.name}> is coming in a later version of Iris`, node.start, node.end)} />;
-  const { props, errors } = env.runtime.props(node, scope);
+  const evaluated = env.runtime.props(node, scope);
+  const errors = evaluated.errors;
+  let props = evaluated.props;
   if (errors.size) {
     const [name, err] = [...errors][0];
     return <InlineError error={err} context={`<${spec.name} ${name}>`} />;
@@ -85,6 +88,17 @@ export function ElementView({ node, scope }: { node: ElementNode; scope: Scope }
   coerce(spec, props);
   stableProps(lastProps.current, props);
   lastProps.current = props;
+  // A Table or Gallery whose data has one unambiguous shape is drawn as the component made for it
+  // (the same rule iris_check reports), unless the card says fit={false}.
+  if (spec.name === "Table" || spec.name === "Gallery") {
+    const fit = fittedShape(spec.name, props);
+    const target = fit && findComponent(fit.component);
+    if (fit && target && VIEWS[target.name]) {
+      spec = target;
+      View = VIEWS[target.name];
+      props = fit.props as Record<string, unknown>;
+    }
+  }
   const textOnly = node.children.every((c) => c.kind === "text");
   let text: string | null = null;
   let children: ReactNode = null;
@@ -106,6 +120,22 @@ export function ElementView({ node, scope }: { node: ElementNode; scope: Scope }
       </View>
     </Boundary>
   );
+}
+
+/**
+ * fitShape for a Table or Gallery, worked out once per data: a card redraws far more often than its
+ * rows change, and stableProps keeps unchanged rows the same array.
+ */
+const fitCache = new WeakMap<object, { name: string; key: unknown[]; fit: Fit | null }>();
+function fittedShape(name: string, props: Record<string, unknown>): Fit | null {
+  const data = name === "Table" ? props.rows : props.images;
+  if (!data || typeof data !== "object") return null;
+  const key = [props.columns, props.fit, props.title, props.search, props.sort, props.bind, props.onRowClick, props.pageSize];
+  const hit = fitCache.get(data);
+  if (hit && hit.name === name && hit.key.length === key.length && hit.key.every((v, k) => v === key[k])) return hit.fit;
+  const fit = fitShape(name, props);
+  fitCache.set(data, { name, key, fit });
+  return fit;
 }
 
 type Interp = ReturnType<typeof useEnv>["runtime"]["interp"];
