@@ -148,7 +148,7 @@ function AgentPart({ m }: { m: StatusModel }) {
         <span className="text-[13px] font-medium">{heading}</span>
         {m.age && !m.stale ? <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">Updated {m.age}</span> : null}
       </div>
-      {m.steps.length ? <StepBar steps={m.steps} working={m.threadState === "working"} /> : null}
+      {m.steps.length ? <StepBar steps={m.steps} /> : null}
       {m.steps.length ? <StepList steps={m.steps} /> : null}
       {m.eta && m.state !== "done" ? (
         <p className="mt-2 text-[13px]">
@@ -162,13 +162,13 @@ function AgentPart({ m }: { m: StatusModel }) {
   );
 }
 
-function StepBar({ steps, working }: { steps: StatusStep[]; working: boolean }) {
+function StepBar({ steps }: { steps: StatusStep[] }) {
   const { palette } = useEnv();
   const color = (s: StatusStep) => (s.state === "done" ? palette.tone.good : s.state === "current" ? palette.tone.info : s.state === "failed" ? palette.tone.bad : "var(--muted)");
   return (
     <div className="mt-2 flex h-1.5 w-full gap-1" role="img" aria-label={steps.map((s) => `${s.label}: ${s.state}`).join(", ")}>
       {steps.map((s, k) => (
-        <span key={k} className={cn("h-full min-w-[4px] flex-1 rounded-full", s.state === "current" && working && "iris-pulse")} style={{ background: color(s) }} />
+        <span key={k} className="h-full min-w-[4px] flex-1 rounded-full" style={{ background: color(s) }} />
       ))}
     </div>
   );

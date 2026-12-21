@@ -283,7 +283,7 @@ export function Landing({ theme, setTheme }: { theme: ThemeName; setTheme: (t: T
           <ul className="site-facts site-facts-3">
             <li>
               <Glyph name="pin" size={18} />
-              <b>Pin it beside the chat.</b> Up to five cards per thread stay live next to the conversation, behind a "2 pinned" chip above the composer and on bb's home page with every other thread's pins. A pin can alert you when its condition turns true, such as a build that fails.
+              <b>Pin it beside the chat.</b> Up to five cards per thread stay live next to the conversation, behind a "2 pinned" chip above the composer and on bb's home page with every other thread's pins. Each says how old it is, and a pin can alert you when its condition turns true, such as a build that fails. The agent's status card keeps itself current: the thread's state, what waits on you, the threads it started, and the agent's steps and ETA, marked when they go stale.
             </li>
             <li>
               <Glyph name="message-square-plus" size={18} />
