@@ -1,0 +1,8 @@
+<Card title="Release 2.4 readiness">
+  <Grid columns={3}>
+    <Metric label="Tests" value={1204} unit="passed" />
+    <Metric label="Coverage" value="84%" delta={2} />
+    <Metric label="Open issues" value={3} better="down" delta={-4} />
+  </Grid>
+  <Steps items={[{ title: "Changelog written", status: "done" }, { title: "Migrations reviewed", status: "done" }, { title: "Load test on staging", status: "current" }, { title: "Tag and publish" }]} />
+</Card>

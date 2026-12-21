@@ -1,0 +1,41 @@
+{
+  "name": "example-app",
+  "version": "2.4.0",
+  "features": {
+    "search": true,
+    "export": true,
+    "quietHours": false
+  },
+  "limits": {
+    "uploadMb": 25,
+    "projects": 50,
+    "seats": 12
+  },
+  "regions": [
+    "us-east",
+    "eu-west"
+  ],
+  "notifications": {
+    "email": {
+      "digest": "weekly",
+      "mentions": true
+    },
+    "push": {
+      "enabled": true,
+      "quiet": {
+        "from": "22:00",
+        "to": "07:00"
+      }
+    }
+  },
+  "owners": [
+    {
+      "name": "Platform",
+      "channel": "#platform"
+    },
+    {
+      "name": "Web",
+      "channel": "#web"
+    }
+  ]
+}
