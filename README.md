@@ -700,7 +700,7 @@ Iris reaches the threads you read, at a size that fits them. Every visible top-l
 |---|---|---|
 | `stance` | `eager` shows anything that can be shown; `balanced` keeps short answers as prose | `eager` |
 | `rollout` | `everywhere` (every top-level thread), or `trial` for threads started with `bb iris try` only | `everywhere` |
-| `workers` | What threads that agents spawn learn: `reports` (the short report set, about 700 tokens), `full` (all of Iris, about 3,100 tokens) or `off`. Hidden threads never learn Iris. An earlier `true` reads as `full`, and `false` as `reports` | `reports` |
+| `workers` | What threads that agents spawn learn: `reports` (the short report set, about 700 tokens), `full` (all of Iris, about 3,100 tokens) or `off`. Hidden threads never learn Iris. The earlier on or off setting does not carry over: if you had it on, pick `full` again | `reports` |
 | `skipPlugins` | Plugin ids, comma-separated, whose threads skip Iris | empty |
 | `statusRow` | Show the status card (`iris_status`) in one line under the thread's header | `false` |
 | `webLookups` | Maps, place search and photos through Iris's server (OpenStreetMap, Photon, Wikimedia Commons) | `true` |

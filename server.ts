@@ -44,7 +44,7 @@ export default async function plugin(bb: BbPluginApi) {
     workers: {
       type: "select",
       label: "What threads that agents spawn learn",
-      description: "For child threads you can see (hidden threads learn nothing unless their Iris metadata asks for it). Reports: a short set, about 700 tokens, for showing checks, screenshots, tests and numbers as cards. Full: all of Iris, about 3,000 tokens. Off: nothing. An earlier on (true) reads as Full, off as Reports.",
+      description: "For child threads you can see (hidden threads learn nothing unless their Iris metadata asks for it). Reports: a short set, about 700 tokens, for showing checks, screenshots, tests and numbers as cards. Full: all of Iris, about 3,100 tokens. Off: nothing.",
       options: ["reports", "full", "off"],
       experimental_optionLabels: { reports: "Reports", full: "Full", off: "Off" },
       default: "reports",
@@ -83,13 +83,6 @@ export default async function plugin(bb: BbPluginApi) {
     skipPlugins: new Set(String(v.skipPlugins ?? "").split(",").map((s) => s.trim()).filter(Boolean)),
   });
   let rollout = rolloutOf(initial);
-  // The workers setting used to be a boolean: store its select value so bb's settings show it.
-  if (typeof (initial as { workers?: unknown }).workers === "boolean") {
-    const migrated = (initial as { workers?: unknown }).workers === true ? "full" : null;
-    void Promise.resolve()
-      .then(() => settings.experimental_set?.({ workers: migrated }))
-      .catch((e: unknown) => bb.log.warn(`Iris workers setting: ${e instanceof Error ? e.message : String(e)}`));
-  }
   let webLookups = initial.webLookups !== false;
   let mediaStrip = initial.mediaStrip !== false;
   settings.onChange((next) => {

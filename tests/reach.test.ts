@@ -179,10 +179,9 @@ describe("configure", () => {
     expect(await tools(undefined)).toEqual(REPORT_TOOL_NAMES);
   });
 
-  it("stores an older boolean workers setting as its new value", async () => {
-    expect((await start({ workers: true })).fake.settingsWrites).toEqual([{ workers: "full" }]);
-    expect((await start({ workers: false })).fake.settingsWrites).toEqual([{ workers: null }]);
+  it("writes nothing to settings at load: bb gives a select its default when an older boolean was stored", async () => {
     expect((await start({ workers: "reports" })).fake.settingsWrites).toEqual([]);
+    expect((await start({})).fake.settingsWrites).toEqual([]);
   });
 
   it("applies a settings change to the next thread without a reload", async () => {
