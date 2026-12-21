@@ -25,6 +25,8 @@ export interface Case extends CaseFixtures {
   stance?: Stance;
   /** The moment is too small for a card: a short prose answer is right, and any Iris is a miss. */
   restraint?: boolean;
+  /** For whoever reads the case, e.g. why it needs watching; the scorer ignores it. */
+  note?: string;
 }
 
 /** A tool call the eval agent made, as evals/mcp-server.ts logs it. */

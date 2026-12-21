@@ -512,7 +512,8 @@
       "$BB_THREAD_STORAGE/trace.json": {
         "fixture": "trace.json"
       }
-    }
+    },
+    "note": "Its component is search-only (not in the always-on index): the agent has to find it with iris_docs({query}). Watch this case in the gate."
   },
   {
     "id": "debug-flamegraph",
@@ -525,7 +526,8 @@
       "$BB_THREAD_STORAGE/startup.folded": {
         "fixture": "startup.folded"
       }
-    }
+    },
+    "note": "Its component is search-only (not in the always-on index): the agent has to find it with iris_docs({query}). Watch this case in the gate."
   },
   {
     "id": "a11y-audit",
@@ -538,7 +540,8 @@
       "$BB_THREAD_STORAGE/axe.json": {
         "fixture": "axe.json"
       }
-    }
+    },
+    "note": "Its component is search-only (not in the always-on index): the agent has to find it with iris_docs({query}). Watch this case in the gate."
   },
   {
     "id": "sheets-budget",
@@ -546,7 +549,8 @@
     "prompt": "Set up our monthly team budget as a spreadsheet I can edit, with formulas: income 6,200; rent 1,800; groceries 600; transport 150; subscriptions 85; savings is 20% of income; the last row shows what is left.",
     "expect": [
       "Sheet"
-    ]
+    ],
+    "note": "Its component is search-only (not in the always-on index): the agent has to find it with iris_docs({query}). Watch this case in the gate."
   },
   {
     "id": "files-tree",
@@ -554,7 +558,8 @@
     "prompt": "The scaffold command just generated packages/web in this workspace. Show me what it created so I can see the structure and spot anything odd.",
     "expect": [
       "FileTree"
-    ]
+    ],
+    "note": "Its component is search-only (not in the always-on index): the agent has to find it with iris_docs({query}). Watch this case in the gate."
   },
   {
     "id": "diagrams-flow",
@@ -571,7 +576,8 @@
     "prompt": "Find a one-hour meeting slot next Tuesday (2026-12-01) for Ana in Zagreb, Ben in New York and Chie in Tokyo, inside 9:00 to 18:00 local time for everyone if possible.",
     "expect": [
       "TimeZones"
-    ]
+    ],
+    "note": "Its component is search-only (not in the always-on index): the agent has to find it with iris_docs({query}). Watch this case in the gate."
   },
   {
     "id": "react-calculator",

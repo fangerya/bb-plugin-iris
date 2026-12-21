@@ -5,7 +5,7 @@ description: Iris draws live, interactive UI in bb chat from ```iris blocks (JSX
 
 # Iris
 
-Iris renders ```iris blocks in assistant replies as live UI in the person's bb theme. The full syntax and every component's props are in your instructions (the iris_* tools carry them); `bb iris docs <Name>` prints one component.
+Iris renders ```iris blocks in assistant replies as live UI in the person's bb theme. The syntax and the components cards use are in your instructions; iris_docs or `bb iris docs <Name>` gives any component's props, and iris_docs with a query finds one by keyword.
 
 ## Commands
 - `bb iris check <file>`: validates a block and prints an outline of what the person will see, reading the thread's files, bb data and plugin: feeds when run from a thread. Exit 1 on errors.
@@ -41,8 +41,8 @@ Write a card's markup to a file (for example `$BB_THREAD_STORAGE/status.iris`) a
 ## Settings (`bb plugin config iris`)
 - `stance`: `eager` (default) shows anything that can be shown; `balanced` keeps short answers as prose.
 - `rollout`: `everywhere` (default) or `trial` (only threads started with `bb iris try`), for testing beside another UI plugin.
-- `workers`: teach agent-spawned threads too (off by default; it costs prompt tokens in every worker session).
-- `skipPlugins`: plugin ids, comma-separated, whose own top-level threads skip Iris (empty by default).
+- `workers`: what agent-spawned threads you can see learn: `reports` (default, a short set for showing proof as cards), `full` or `off`. Hidden threads never learn Iris.
+- `skipPlugins`: plugin ids, comma-separated, whose threads skip Iris (empty by default).
 - `webLookups`: maps, place search and photos through Iris's server (on by default); off, maps show only their list of places and photos stay hidden.
 Settings apply after `bb plugin reload iris`, in sessions that start afterwards.
 

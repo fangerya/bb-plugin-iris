@@ -31,7 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG } from "../core/catalog";
-import { ASK_INSTRUCTIONS, CODE_WORK_INSTRUCTIONS, type Stance, indexSections, mainInstructions } from "../core/prompt";
+import { type Stance, fullInstructions } from "../core/prompt";
 import { type Baseline, type RunResult, gate as gateVerdict, summarize } from "./aggregate";
 import { type ThreadFixtures, resolveFixtures } from "./fixtures";
 import { type Call, type Case, callsForJudge, parseVerdict, score } from "./score";
@@ -98,7 +98,7 @@ function evalEnv(): NodeJS.ProcessEnv {
 }
 
 /** The instructions an agent gets from Iris in bb, in the order bb gives them. */
-const systemPrompt = (stance: Stance) => [mainInstructions(stance), ...indexSections().map((s) => s.text), CODE_WORK_INSTRUCTIONS, ASK_INSTRUCTIONS].join("\n\n");
+const systemPrompt = (stance: Stance) => fullInstructions(stance);
 
 const TSX = path.join(here, "..", "node_modules", ".bin", "tsx");
 /** The Iris tools over MCP, reading the run's fixtures and logging every call to `log`. */

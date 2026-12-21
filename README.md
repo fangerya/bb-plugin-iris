@@ -48,7 +48,7 @@ Or straight from this repository, following its release tags:
 bb plugin install "git:https://github.com/vburojevic/bb-plugin-iris.git@^1.0.0"
 ```
 
-That's it. New agent sessions learn Iris on their own, and the gallery appears in bb's sidebar under **Iris**. Sessions that were already running pick it up when they next start or resume. Iris adds about 3,200 tokens of instructions to each session it reaches: its rules and an index of every component. Prop details and examples load only when an agent asks for them.
+That's it. New agent sessions learn Iris on their own, and the gallery appears in bb's sidebar under **Iris**. Sessions that were already running pick it up when they next start or resume. Iris adds about 3,000 tokens of instructions to each thread you read: its rules, the most used components with what each prop takes, and an index of the others cards use. The rest are found by keyword search, and prop details and examples load only when an agent asks for them. Threads that agents spawn get a short report set of about 650 tokens, and hidden threads get nothing.
 
 > [!TIP]
 > Try every component in your browser first: the [playground](https://vburojevic.github.io/bb-plugin-iris/#/play) runs Iris's real renderer, with a live editor and links you can share.
@@ -634,7 +634,7 @@ Agents get these tools, and the same checks run from a shell. `iris_examples(["R
 | Tool | What it does |
 |---|---|
 | `iris_check` | Validates a block, reads its files, moves every input to its extremes, and returns an outline of what the person will see; an iris-react module is compiled and its imports checked |
-| `iris_docs` | Every prop and an example for the named components |
+| `iris_docs` | Every prop and an example for the named components, or the components that match a keyword query |
 | `iris_examples` | Working examples for whole component families, and recipes (`["Recipes"]`) |
 | `iris_ask` | A waiting picker written in Iris markup, an iris-react app or HTML; the answer comes back as JSON |
 | `iris_pin`, `iris_unpin`, `iris_pins` | Pin a card (or a file holding one) beside the conversation, unpin, list |
@@ -660,7 +660,7 @@ Agents get these tools, and the same checks run from a shell. `iris_examples(["R
 
 ## Settings
 
-Iris reaches every top-level thread, whoever started it, and leaves threads that agents spawn under them alone unless you turn `workers` on.
+Iris reaches the threads you read, at a size that fits them. Every visible top-level thread learns all of it, whoever started it. A thread that an agent spawns under one, which you open to read its proof, learns a short report set: checks, screenshots, test results and before and after numbers as cards, with `iris_check` and `iris_docs` only. Hidden threads, which nobody opens, learn nothing.
 
 <details>
 <summary><b>Every setting</b></summary>
@@ -670,8 +670,8 @@ Iris reaches every top-level thread, whoever started it, and leaves threads that
 |---|---|---|
 | `stance` | `eager` shows anything that can be shown; `balanced` keeps short answers as prose | `eager` |
 | `rollout` | `everywhere` (every top-level thread), or `trial` for threads started with `bb iris try` only | `everywhere` |
-| `workers` | Teach threads that agents spawn under a top-level thread too (about 3,200 tokens of instructions per session) | `false` |
-| `skipPlugins` | Plugin ids, comma-separated, whose own top-level threads skip Iris | empty |
+| `workers` | What threads that agents spawn learn: `reports` (the short report set, about 650 tokens), `full` (all of Iris, about 3,000 tokens) or `off`. Hidden threads never learn Iris. An earlier `true` reads as `full`, and `false` as `reports` | `reports` |
+| `skipPlugins` | Plugin ids, comma-separated, whose threads skip Iris | empty |
 | `webLookups` | Maps, place search and photos through Iris's server (OpenStreetMap, Photon, Wikimedia Commons) | `true` |
 
 Change one with `bb plugin config iris set <key> <value>`, then `bb plugin reload iris`.

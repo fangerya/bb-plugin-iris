@@ -6,7 +6,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { ASK_DESCRIPTION, ASK_PARAMETERS, askLabels } from "../core/ask";
-import { ASK_INSTRUCTIONS, CODE_WORK_INSTRUCTIONS, docsFor, exampleFamilies, examplesForGroups, indexSections, mainInstructions, type Stance } from "../core/prompt";
+import { docsFor, docsSearch, exampleFamilies, examplesForGroups, fullInstructions, reportInstructions, type Stance } from "../core/prompt";
 import { check, formatReport } from "../core/check";
 import type { Cards } from "./cards";
 import { cardList, setText } from "./cards";
@@ -14,6 +14,9 @@ import type { Checks } from "./checks";
 import { pendingLoad } from "./checks";
 import type { Pins } from "./pins";
 import { pinList, pinnedText } from "./pins";
+import { reachFor, watchVisibility, type Rollout } from "./reach";
+
+export type { Rollout } from "./reach";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 type ToolContext = { threadId?: string | null; signal?: AbortSignal };
@@ -33,17 +36,14 @@ function validated<S extends z.ZodType>(schema: S, run: (input: z.infer<S>, ctx:
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
 const str = (description: string) => ({ type: "string", description });
 
-/** Which threads learn Iris; read on every thread start, so a settings change applies to the next one. */
-export interface Rollout {
-  workers: boolean;
-  trialOnly: boolean;
-  skipPlugins: Set<string>;
-}
-
 export const TOOL_NAMES = ["iris_check", "iris_ask", "iris_docs", "iris_examples", "iris_pin", "iris_unpin", "iris_pins", "iris_cards", "iris_card_set"];
+/** What a visible worker thread gets: checking a card and reading a component's docs. */
+export const REPORT_TOOL_NAMES = ["iris_check", "iris_docs"];
 
 const CHECK_PARAMS = z.object({ source: z.string().min(1).max(200_000) });
-const DOCS_PARAMS = z.object({ components: z.array(z.string().min(1).max(40)).min(1).max(10) });
+const DOCS_PARAMS = z
+  .object({ components: z.array(z.string().min(1).max(40)).min(1).max(10).optional(), query: z.string().trim().min(1).max(200).optional() })
+  .refine((v) => v.components || v.query, { message: "Pass components (names) or query (keywords)" });
 const EXAMPLES_PARAMS = z.object({ families: z.array(z.string().min(1).max(40)).min(1).max(6) });
 export const ASK_PARAMS = z
   .object({
@@ -78,7 +78,6 @@ function summarize(value: unknown): string {
 
 export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: () => Rollout; checks: Checks; pins: Pins; cards: Cards }) {
   const { checks, pins, cards } = deps;
-  const [docsIndex, examplesIndex] = indexSections();
   const families = exampleFamilies();
   const inThread = (ctx: ToolContext): ctx is ToolContext & { threadId: string } => Boolean(ctx.threadId);
   const noThread = (name: string) => text(`${name} works only inside a thread`, true);
@@ -86,7 +85,6 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
   bb.agents.registerTool({
     name: "iris_check",
     description: "Checks an ```iris block (syntax, props, load() files, input bounds) and outlines it; compiles ```iris-react.",
-    instructions: mainInstructions(deps.stance),
     parameters: object({ source: str("Block without ``` lines") }, ["source"]),
     presentation: { label: { pending: "Checking Iris card", completed: "Checked Iris card" }, suppress: true },
     execute: validated(CHECK_PARAMS, async ({ source }, ctx) => {
@@ -97,17 +95,15 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
 
   bb.agents.registerTool({
     name: "iris_docs",
-    description: 'Props and example for named Iris components; "React" for iris-react kit, "bb" for bb: data.',
-    instructions: docsIndex.text,
-    parameters: object({ components: { type: "array", items: { type: "string" }, description: 'e.g. ["Chart", "Table"]' } }, ["components"]),
+    description: 'Props and example for named Iris components ("React": iris-react kit, "bb": bb: data), or components found by query keywords.',
+    parameters: object({ components: { type: "array", items: { type: "string" }, description: 'e.g. ["Chart", "Table"]' }, query: str('e.g. "map"') }),
     presentation: { label: { pending: "Reading Iris docs", completed: "Read Iris docs" }, suppress: true },
-    execute: validated(DOCS_PARAMS, async ({ components }) => text(docsFor(components))),
+    execute: validated(DOCS_PARAMS, async ({ components, query }) => text([components ? docsFor(components) : "", query ? docsSearch(query) : ""].filter(Boolean).join("\n\n"))),
   });
 
   bb.agents.registerTool({
     name: "iris_examples",
     description: 'Examples for component families (index headings); "Recipes" for combined patterns.',
-    instructions: examplesIndex.text,
     parameters: object({ families: { type: "array", items: { type: "string" }, description: 'e.g. ["Planning", "Charts"]' } }, ["families"]),
     presentation: { label: { pending: "Reading Iris examples", completed: "Read Iris examples" }, suppress: true },
     execute: validated(EXAMPLES_PARAMS, async ({ families: asked }) => {
@@ -122,7 +118,6 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
   bb.agents.registerTool({
     name: "iris_ask",
     description: ASK_DESCRIPTION,
-    instructions: ASK_INSTRUCTIONS,
     parameters: ASK_PARAMETERS,
     presentation: { label: { pending: "Waiting for your answer", completed: "Answered" } },
     execute: validated(ASK_PARAMS, async ({ title, source, html, react, timeoutMinutes }, ctx) => {
@@ -224,17 +219,21 @@ export function registerTools(bb: BbPluginApi, deps: { stance: Stance; rollout: 
   });
 
   // ---------- which threads learn Iris ----------
-  // Every top-level thread is one a person reads, whoever started it (the person, a side chat, or a
-  // plugin that runs its own top-level threads). Child threads spawned by agents stay off unless the
-  // workers setting is on or the thread's Iris metadata says audience "person". The code-work
-  // section rides along as this resolution's own instructions, so nothing is kept per thread.
+  // Threads a person reads learn Iris at a size that fits them: a top-level thread all of it, a
+  // visible child (a worker whose proof the person opens) the short report set, and hidden threads
+  // nothing (server/reach.ts has the whole rule). Every instruction rides on this resolution, none
+  // on a tool, so a thread pays only for its own set; nothing is kept per thread.
+  const visibility = watchVisibility(bb);
+  const full = fullInstructions(deps.stance);
+  const reports = reportInstructions();
   bb.agents.configure((context) => {
-    const { workers, trialOnly, skipPlugins } = deps.rollout();
-    const trial = context.pluginMetadata?.iris === "trial";
-    const audience = context.pluginMetadata?.audience;
-    const skipped = context.origin.pluginId !== null && skipPlugins.has(context.origin.pluginId);
-    const forPerson = trial || audience === "person" || (context.thread.parentThreadId === null && audience !== "agent" && !skipped);
-    if ((trialOnly && !trial) || (!forPerson && !workers)) return { tools: [], skills: [] };
-    return { tools: TOOL_NAMES, skills: [], instructions: CODE_WORK_INSTRUCTIONS };
+    try {
+      const reach = reachFor(context, deps.rollout(), () => visibility.visibilityOf(context.thread.id, context.thread.parentThreadId));
+      if (reach === "full") return { tools: TOOL_NAMES, skills: [], instructions: full };
+      if (reach === "reports") return { tools: REPORT_TOOL_NAMES, skills: [], instructions: reports };
+    } catch (e) {
+      bb.log.warn(`iris configure: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return { tools: [], skills: [] };
   });
 }

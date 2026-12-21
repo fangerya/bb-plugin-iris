@@ -27,6 +27,6 @@ Expressions run in a sandboxed interpreter with no `eval` and a step budget. Car
 
 ## Costs and settings
 
-Iris adds under 4,000 tokens of instructions to each session it reaches: its rules and an index of every component. Prop details and examples load only when an agent asks for them. By default that is every top-level thread; threads that agents spawn under them are left out unless you turn on the `workers` setting. Maps, place search and photos call OpenStreetMap, Photon and Wikimedia Commons through Iris's server; turn `webLookups` off to keep cards offline. Some components use experimental bb plugin APIs, so a bb update can change how they look until Iris catches up.
+Iris adds under 4,000 tokens of instructions to each thread you read: its rules, the components cards use most and an index of the others. The rest are found by keyword, and prop details and examples load only when an agent asks for them. Every visible top-level thread learns all of it. A thread an agent spawns under one, which you open to read its proof, learns a short set for showing checks, screenshots and test results as cards, and hidden threads learn nothing; the `workers` setting changes what spawned threads learn. Maps, place search and photos call OpenStreetMap, Photon and Wikimedia Commons through Iris's server; turn `webLookups` off to keep cards offline. Some components use experimental bb plugin APIs, so a bb update can change how they look until Iris catches up.
 
 Source, docs and the eval suite: https://github.com/vburojevic/bb-plugin-iris

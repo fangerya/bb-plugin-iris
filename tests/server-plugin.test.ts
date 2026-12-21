@@ -72,20 +72,22 @@ describe("which threads learn Iris", () => {
     expect(top?.instructions).toContain("# Iris for code work");
   });
 
-  it("leaves agent-spawned threads out unless the workers setting is on, applied without a reload", async () => {
+  it("gives agent-spawned threads the report set unless the workers setting says otherwise, applied without a reload", async () => {
     const { fake } = await start();
     const child = context({ thread: { id: "thr_b", parentThreadId: "thr_a" } });
-    expect(fake.configure?.(child)).toEqual({ tools: [], skills: [] });
-    for (const fn of fake.settingsListeners) fn({ workers: true, rollout: "everywhere", skipPlugins: "", webLookups: true, stance: "eager" }, {});
+    expect(fake.configure?.(child)?.tools).toEqual(["iris_check", "iris_docs"]);
+    for (const fn of fake.settingsListeners) fn({ workers: "full", rollout: "everywhere", skipPlugins: "", webLookups: true, stance: "eager" }, {});
     expect(fake.configure?.(child)?.tools).toContain("iris_pin");
+    for (const fn of fake.settingsListeners) fn({ workers: "off", rollout: "everywhere", skipPlugins: "", webLookups: true, stance: "eager" }, {});
+    expect(fake.configure?.(child)).toEqual({ tools: [], skills: [] });
   });
 
   it("follows the rollout and skipped plugins settings when they change", async () => {
     const { fake } = await start();
-    for (const fn of fake.settingsListeners) fn({ workers: false, rollout: "trial", skipPlugins: "", webLookups: true, stance: "eager" }, {});
+    for (const fn of fake.settingsListeners) fn({ workers: "reports", rollout: "trial", skipPlugins: "", webLookups: true, stance: "eager" }, {});
     expect(fake.configure?.(context())?.tools).toEqual([]);
     expect(fake.configure?.(context({ pluginMetadata: { iris: "trial" } }))?.tools).toContain("iris_check");
-    for (const fn of fake.settingsListeners) fn({ workers: false, rollout: "everywhere", skipPlugins: "helper, other", webLookups: true, stance: "eager" }, {});
+    for (const fn of fake.settingsListeners) fn({ workers: "reports", rollout: "everywhere", skipPlugins: "helper, other", webLookups: true, stance: "eager" }, {});
     expect(fake.configure?.(context({ origin: { pluginId: "helper" } }))?.tools).toEqual([]);
   });
 

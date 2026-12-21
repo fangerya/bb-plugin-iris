@@ -9,7 +9,7 @@ import { formatReport } from "../core/check";
 import { alertSyntaxError, checkAlert } from "../core/pin-alerts";
 import { MAX_ALERT_WHEN, MAX_PINS, MAX_PIN_SOURCE, type Pin, cardFromFile, cardTitle, pinId, removePin, upsertPin, validPinId } from "../core/pins";
 import { CardRuntime, compile, type LoadResult } from "../core/program";
-import { docsFor, exampleFamilies, examplesForGroups } from "../core/prompt";
+import { docsFor, docsSearch, exampleFamilies, examplesForGroups } from "../core/prompt";
 import { type ThreadFixtures, checkWithFiles, fixtureFile, isReactApp, preloadFor, reactReport } from "./fixtures";
 
 const families = exampleFamilies();
@@ -17,8 +17,8 @@ const families = exampleFamilies();
 export const TOOLS = [
   {
     name: "iris_docs",
-    description: 'Props and example for named Iris components; "React" for iris-react kit, "bb" for bb: data.',
-    inputSchema: { type: "object", properties: { components: { type: "array", items: { type: "string" }, description: 'e.g. ["Chart", "Table"]' } }, required: ["components"], additionalProperties: false },
+    description: 'Props and example for named Iris components ("React": iris-react kit, "bb": bb: data), or components found by query keywords.',
+    inputSchema: { type: "object", properties: { components: { type: "array", items: { type: "string" }, description: 'e.g. ["Chart", "Table"]' }, query: { type: "string", description: 'e.g. "map"' } }, additionalProperties: false },
   },
   {
     name: "iris_examples",
@@ -81,7 +81,7 @@ export const TOOL_NAMES = TOOLS.map((t) => t.name);
 
 /** Runtime bounds matching server/tools.ts zod checks without inflating the JSON Schema sent to models. */
 const RUNTIME_SCHEMAS: Record<string, Schema> = {
-  iris_docs: { type: "object", properties: { components: { type: "array", items: { type: "string", minLength: 1, maxLength: 40 }, minItems: 1, maxItems: 10 } }, required: ["components"], additionalProperties: false },
+  iris_docs: { type: "object", properties: { components: { type: "array", items: { type: "string", minLength: 1, maxLength: 40 }, minItems: 1, maxItems: 10 }, query: { type: "string", minLength: 1, maxLength: 200 } }, additionalProperties: false },
   iris_examples: { type: "object", properties: { families: { type: "array", items: { type: "string", minLength: 1, maxLength: 40 }, minItems: 1, maxItems: 6 } }, required: ["families"], additionalProperties: false },
   iris_check: { type: "object", properties: { source: { type: "string", minLength: 1, maxLength: 200_000 } }, required: ["source"], additionalProperties: false },
   iris_ask: { type: "object", properties: { title: { type: "string", minLength: 1, maxLength: 120 }, source: { type: "string", maxLength: 100_000 }, html: { type: "string", maxLength: 400_000 }, react: { type: "string", maxLength: 200_000 }, timeoutMinutes: { type: "integer", minimum: 1, maximum: 10_080 } }, required: ["title"], additionalProperties: false },
@@ -220,7 +220,12 @@ export function createTools(thread: ThreadFixtures) {
     const tool = TOOLS.find((t) => t.name === name);
     const invalid = tool ? schemaError((RUNTIME_SCHEMAS[name] ?? tool.inputSchema) as Schema, args) : null;
     if (invalid) return { text: `Invalid arguments: ${invalid}`, isError: true };
-    if (name === "iris_docs") return { text: docsFor((Array.isArray(args.components) ? args.components : []).map(String)) };
+    if (name === "iris_docs") {
+      const names = Array.isArray(args.components) ? args.components.map(String) : null;
+      const query = typeof args.query === "string" && args.query.trim() ? args.query.trim() : null;
+      if (!names && !query) return { text: "Invalid input: Pass components (names) or query (keywords)", isError: true };
+      return { text: [names ? docsFor(names) : "", query ? docsSearch(query) : ""].filter(Boolean).join("\n\n") };
+    }
     if (name === "iris_examples") {
       const asked = (Array.isArray(args.families) ? args.families : []).map(String);
       const known = asked.map((f) => families.find((x) => x.toLowerCase() === f.trim().toLowerCase())).filter((f): f is string => Boolean(f));

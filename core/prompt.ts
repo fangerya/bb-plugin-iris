@@ -1,10 +1,11 @@
 import { BB_SOURCES } from "./bb-data";
 // Everything agents are told about Iris, generated from the catalog so the
 // prompt, the validator and the renderers can never disagree. Kept small on
-// purpose, since every session pays for it: the rules, and an index of every
-// component with its prop names. Types, meanings and examples load on demand
-// through iris_docs and iris_examples. bb caps each instruction section at
-// 4,096 characters, so the index is split across those two tools.
+// purpose, since every session pays for it: the rules, the most used
+// components with what each prop takes, the rest that cards use with their prop
+// names, and a keyword search for everything else. Types, meanings and examples
+// load on demand through iris_docs and iris_examples. Each section stays under
+// 4,096 characters, so none crowds out the rest.
 
 import { CATALOG, GROUPS, type ComponentSpec, type PropSpec } from "./catalog";
 import { reactGuide } from "./react-kit";
@@ -71,7 +72,6 @@ Show tool output through its Iris component, loading the file the tool saved in 
 - a CI run: gh run view <id> --json name,displayTitle,status,conclusion,jobs,url > $BB_THREAD_STORAGE/run.json, then <Pipeline run={load("$BB_THREAD_STORAGE/run.json")} />
 - a long job, live: its log: cmd > $BB_THREAD_STORAGE/job.log 2>&1, then <LiveLog file="$BB_THREAD_STORAGE/job.log" command="cmd" />; its progress: have it rewrite $BB_THREAD_STORAGE/progress.json as {"done": 412, "total": 640, "label": "Tests", "eta": 95} (eta in seconds, optional), then <LiveProgress file=... />. Both re-read every 2 s on screen, as does any load() inside <Card state="live">.
 - big query results or CSVs: <DataGrid rows={load("$BB_THREAD_STORAGE/q.csv")} /> (sqlite3 -csv -header, psql --csv, duckdb -csv); a module or call graph: <Graph nodes={...} edges={[[from, to]]} />
-- a review: <Findings items={[{severity, title, file, line, detail, fix}]} />
 - a release in flight: keep $BB_THREAD_STORAGE/release.json current (version, build, checks, blockers), then <Release file=... /> follows it live
 Tests or a build that fully passed need one sentence and no block.`;
 
@@ -87,42 +87,148 @@ export function componentReference(c: ComponentSpec): string {
 }
 
 export interface IndexSection {
-  /** Tool that carries this part of the index. */
-  tool: "iris_docs" | "iris_examples";
+  /** What this part of the index holds. */
+  part: "detailed" | "families";
   groups: string[];
   text: string;
 }
 
-/** One family's line: each component with its prop names, * marking required ones. */
+/**
+ * Components left out of the always-on index: none of them has shown up in real cards, and none
+ * is a picker input or named by the instructions. They stay documented and usable; agents find
+ * them with iris_docs({query}). A new component joins the index on its own, as one name in its
+ * family's line; take one out of this list once cards start using it.
+ */
+export const SEARCH_ONLY: ReadonlySet<string> = new Set([
+  "Icon", "Empty", "Json", "Sparkline", "Heatmap", "CalendarHeatmap", "EvalReport", "AgentTrace", "ContextMeter", "ToolCall",
+  "Flamegraph", "Bisect", "BlastRadius", "TestHistory", "Roadmap", "Calendar", "Rating", "Hotspots", "Map", "PhotoSearch",
+  "DeviceFrame", "TypeSpecimen", "Annotate", "ThemePreview", "Flashcards", "Walkthrough", "Timer", "Shader", "Sheet", "HttpExchange",
+  "Waterfall", "ErDiagram", "QueryPlan", "SchemaDiff", "Redline", "Whiteboard", "StringsTable", "FileTree", "AssetGallery", "PdfViewer",
+  "FontPreview", "Cells", "TimeZones", "Cron", "DateDiff", "AccessibilityAudit", "GeoHeatmap", "Forecast",
+]);
+
+/** What the search-only components cover, so an agent knows to search. */
+const SEARCH_TOPICS = "maps, spreadsheets, notebooks, PDFs, flame graphs, traces, schemas, calendars, time zones, flashcards";
+
+/**
+ * Rarely used components whose props need iris_docs before use anyway: the index names them
+ * without their props.
+ */
+export const NAME_ONLY: ReadonlySet<string> = new Set(["FunctionPlot", "Scene", "TerminalReplay", "Quiz", "VideoCompare", "AudioPlayer", "CodeTour", "Budget", "Estimate", "DevServers", "CompareGrid", "DecisionLog"]);
+
+/**
+ * The components agents use most, with what each prop takes, so writing one needs no lookup.
+ * Every prop is listed (tests hold this to the catalog); the hint says what the prop takes.
+ * Defaults and value lists come from the catalog.
+ */
+export const DETAILED: Record<string, Record<string, string>> = {
+  Card: { title: "", subtitle: "", icon: "Lucide name", status: "short text, top right", state: "live re-reads its load() files every 2 s", tone: "", footer: "<element/>: notes, buttons", source: "the data's origin, shown in the footer" },
+  Table: {
+    rows: "objects, or lists with columns",
+    columns: "keys, or {key, label, format, align, width, tone: (v, row) => tone, render: (v, row) => <el/>}",
+    search: "filter box",
+    sort: '"key", or "-key" descending',
+    pageSize: "",
+    dense: "",
+    onRowClick: "(row) => openFile(row.file)",
+    bind: "state for the clicked row",
+  },
+  List: { items: "{title, detail, icon, value, tone, badge, onClick}, or Item children", numbered: "real sequences only", divided: "" },
+  Metric: { label: "", value: "", format: "", unit: 'e.g. "tests"', delta: "change, with an arrow", deltaFormat: "", better: "which way is good", note: "line under the value", trend: "number[] for a sparkline", tone: "" },
+  KeyValue: { items: "{label: value}, [label, value] pairs, or {label, value, tone, format}", columns: "pairs per row" },
+  Tabs: { bind: "state with the open tab's label; children are Tab(label* icon badge)" },
+  Image: { src: "path or https URL", alt: "", caption: "", width: "max px", fit: "" },
+  Acceptance: {
+    criteria: "{name, status: passed|failed|blocked|untested|claimed, note, evidence: a path, path:line or URL}; a matrix adds cells: {[column]: status or {status, note, evidence}}",
+    columns: 'e.g. ["iPhone", "Mac"]',
+    title: "",
+  },
+  Findings: { items: "a loaded eslint, tsc, SARIF or ruff report, or {severity: critical|high|medium|low|info, title, file, line, detail, fix, status: open|fixed|rejected}", title: "" },
+  Tests: { results: "a loaded vitest, jest, JUnit or Swift report, or {name, status: passed|failed|skipped, message, file, line, duration}", passed: "", failed: "", skipped: "totals when results lists only some", show: "", title: "" },
+  Delta: { rows: "{label, before, after, better: up|down|none, format}", better: "for rows that don't say", format: "ms, bytes, percent, usd...", from: "", to: "", title: "" },
+  Compare: { images: "reference first; paths, URLs or {src, label}", mode: "", threshold: "diff sensitivity, 0 to 255", title: "" },
+  Gallery: { images: "paths, URLs or {src, caption, alt}; up to 60", columns: "", aspect: "", title: "" },
+  Screens: { shots: "{screen, column, src, caption, status}: a row per screen, a column per device, theme or locale", columns: "column order", title: "" },
+};
+
+/** One prop as the detailed index shows it: name, * if required, default and values, then the hint. */
+function detailProp(name: string, p: PropSpec, hint: string): string {
+  const def = p.def === undefined ? "" : typeof p.def === "string" ? `"${p.def}"` : String(p.def);
+  const values = p.values && name !== "tone" ? (p.def === undefined ? p.values : [p.def, ...p.values.filter((v) => v !== p.def)]).join("|") : "";
+  const shown = values ? (p.def === undefined ? `: ${values}` : `=${values}`) : def ? `=${def}` : "";
+  return `${name}${p.required ? "*" : ""}${shown}${hint ? ` (${hint})` : ""}`;
+}
+
+/** A detailed component's index line: every prop with what it takes. */
+export function detailLine(name: string): string {
+  const c = CATALOG.find((x) => x.name === name);
+  if (!c) throw new Error(`${name} is not a component`);
+  const hints = DETAILED[name] ?? {};
+  return `- ${name}: ${Object.entries(c.props).map(([n, p]) => detailProp(n, p, hints[n] ?? "")).join("; ")}`;
+}
+
+/** One family's line: each indexed component with its prop names, * marking required ones. */
 function indexLine(group: string): string {
-  const cs = CATALOG.filter((c) => c.group === group);
-  return cs.length ? `${group}: ${cs.map((c) => `${c.name}(${Object.entries(c.props).map(([n, p]) => n + (p.required ? "*" : "")).join(" ")})`).join(" ")}` : "";
+  const cs = CATALOG.filter((c) => c.group === group && !SEARCH_ONLY.has(c.name) && !(c.name in DETAILED));
+  const entry = (c: ComponentSpec) => (NAME_ONLY.has(c.name) ? c.name : `${c.name}(${Object.entries(c.props).map(([n, p]) => n + (p.required ? "*" : "")).join(" ")})`);
+  return cs.length ? `${group}: ${cs.map(entry).join(" ")}` : "";
 }
 
 /**
- * The always-on component index, in two parts under the per-section cap: every component and
- * its prop names. iris_docs returns types, meanings and an example; iris_examples a family's examples.
+ * The always-on component index, in two parts under the per-section cap: the most used components
+ * with what each prop takes, then every other component cards use, by family, with prop names.
+ * Components no card has used are left to search. A new component adds one name to its family's line.
  */
 export function indexSections(): IndexSection[] {
-  const heads = [
-    "# Iris components\nEach component with its prop names (* = required); iris_docs([\"Chart\", \"Table\"]) returns their types, meanings and an example.\n",
-    "# Iris components, continued\niris_examples([\"Planning\"]) returns a whole family's examples; [\"Recipes\"] patterns that combine them.\n",
-  ];
+  const detailed = Object.keys(DETAILED);
   const lines = GROUPS.map((group) => ({ group, line: indexLine(group) })).filter((l) => l.line);
-  // Families stay in catalog order; the split point is the one that leaves the larger part smallest.
-  const size = (from: number, to: number) => lines.slice(from, to).reduce((n, l) => n + l.line.length + 1, 0);
-  let split = 0;
-  let best = Infinity;
-  for (let k = 0; k <= lines.length; k++) {
-    const larger = Math.max(heads[0].length + size(0, k), heads[1].length + size(k, lines.length));
-    if (larger < best) [best, split] = [larger, k];
-  }
+  const searchOnly = CATALOG.filter((c) => SEARCH_ONLY.has(c.name)).length;
   const sections: IndexSection[] = [
-    { tool: "iris_docs", groups: lines.slice(0, split).map((l) => l.group), text: heads[0] + lines.slice(0, split).map((l) => `${l.line}\n`).join("") },
-    { tool: "iris_examples", groups: lines.slice(split).map((l) => l.group), text: heads[1] + lines.slice(split).map((l) => `${l.line}\n`).join("") },
+    {
+      part: "detailed",
+      groups: [...new Set(detailed.map((n) => CATALOG.find((c) => c.name === n)?.group ?? ""))],
+      text: `# Iris components\n* = required; tone is always neutral|info|good|warn|bad. The most used, with what each prop takes:\n${detailed.map(detailLine).join("\n")}\n`,
+    },
+    {
+      part: "families",
+      groups: lines.map((l) => l.group),
+      text: `# More Iris components\nBy family, with prop names (a bare name: read its docs first). iris_docs(["Chart"]) gives types, meanings and an example; iris_examples(["Planning"]) a family's examples, ["Recipes"] patterns that combine them.\n${lines.map((l) => `${l.line}\n`).join("")}${searchOnly} more by keyword (${SEARCH_TOPICS}): iris_docs({query: "map"}).\n`,
+    },
   ];
-  for (const s of sections) if (s.text.length > SECTION_LIMIT) throw new Error(`${s.tool} index is ${s.text.length} characters, over the ${SECTION_LIMIT} cap`);
+  for (const s of sections) if (s.text.length > SECTION_LIMIT) throw new Error(`the ${s.part} index is ${s.text.length} characters, over the ${SECTION_LIMIT} cap`);
   return sections;
+}
+
+/** Everything a thread a person reads learns, in the order bb gives it: rules, index, code work, iris_ask. */
+export function fullInstructions(stance: Stance): string {
+  return [mainInstructions(stance), ...indexSections().map((s) => s.text), CODE_WORK_INSTRUCTIONS, ASK_INSTRUCTIONS].join("\n\n");
+}
+
+/** Components a report shows its proof with, in the order the report rules name them. */
+export const REPORT_COMPONENTS = ["Acceptance", "Image", "Gallery", "Screens", "Compare", "Tests", "Delta", "Table"];
+
+/**
+ * What a visible worker thread learns: the person opens it to read the proof, so its report shows
+ * checks, screenshots, tests and numbers as cards. Only iris_check and iris_docs come with it.
+ */
+export function reportInstructions(): string {
+  return `# Iris: your report's proof as cards
+This chat draws \`\`\`iris blocks as live cards; the person opens this thread to read your proof. In your final reply, after a first sentence with the verdict, put one block: <Card title="...">, then
+- checks and their results: Acceptance, never a "check | result" table
+- screenshots: Image, Gallery for a set, Screens by device or theme, Compare for before and after; never a bare file link
+- test results: Tests over the runner's report
+- before and after numbers: Delta
+- other rows: Table.
+JSX syntax: strings in quotes, the rest in braces. load("$BB_THREAD_STORAGE/tests.json") reads a saved file; never retype one. Show only facts you have. Run iris_check before sending a block with load(); iris_docs(["Name"]) gives any component.
+* = required:
+${REPORT_COMPONENTS.map(detailLine).join("\n")}
+Example:
+\`\`\`iris
+<Card title="Settings screen">
+  <Acceptance criteria={[{ name: "Builds", status: "passed", evidence: "$BB_THREAD_STORAGE/build.log" }, { name: "Dark mode", status: "failed", note: "Header too faint" }]} />
+  <Screens shots={[{ screen: "Settings", column: "Dark", src: "$BB_THREAD_STORAGE/dark.png", status: "failed" }]} />
+</Card>
+\`\`\``;
 }
 
 export interface ReferenceSection {
@@ -197,12 +303,73 @@ export function docsFor(names: string[]): string {
     }
     const c = CATALOG.find((x) => x.name.toLowerCase() === raw.toLowerCase() || (x.aliases ?? []).some((a) => a.toLowerCase() === raw.toLowerCase()));
     if (!c) {
-      out.push(`${raw}: not an Iris component. Components: ${CATALOG.map((x) => x.name).join(", ")}; "React" gives the iris-react guide`);
+      const near = searchComponents(raw).slice(0, 6);
+      out.push(
+        near.length
+          ? `${raw}: not an Iris component name. Closest by keyword: ${near.map((x) => `${x.name} (${x.summary.split(". ")[0].replace(/\.$/, "")})`).join("; ")}. iris_docs with a name gives its props`
+          : `${raw}: not an Iris component. Components: ${CATALOG.map((x) => x.name).join(", ")}; "React" gives the iris-react guide`,
+      );
       continue;
     }
     out.push(`${componentReference(c)}\nExample:\n\`\`\`iris\n${c.example}\n\`\`\``);
   }
   return out.join("\n\n");
+}
+
+const STOP = new Set(["a", "an", "and", "the", "of", "for", "to", "in", "on", "with", "or", "by", "as", "is", "it", "show", "shows", "card", "component", "components", "iris"]);
+const words = (t: string) => t.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+const NAMES = new Set(CATALOG.flatMap((c) => [c.name, ...(c.aliases ?? [])]).map((n) => n.toLowerCase()));
+
+/**
+ * Components ranked by how well they match a keyword query: name and aliases first, then the
+ * family and summary, then prop names and docs. Every component is searchable, indexed or not.
+ */
+export function searchComponents(query: string): ComponentSpec[] {
+  // A stop word that is the whole query ("card") still counts; a one-character term only as a name ("P").
+  const all = words(query);
+  const terms = [...new Set(all.length === 1 ? all : all.filter((w) => !STOP.has(w)))].filter((w) => w.length > 1 || NAMES.has(w));
+  if (!terms.length) return [];
+  // A term matches a word that starts with it (map: maps), or that it starts with (maps: map).
+  const hit = (term: string, list: string[]) => list.some((w) => w.startsWith(term) || (term.length > 3 && term.startsWith(w) && w.length > 2));
+  const scored = CATALOG.map((c) => {
+    const raw = [c.name, ...(c.aliases ?? [])];
+    const names = raw.map((n) => n.toLowerCase());
+    // Compound names split at their capitals (GeoHeatmap: geo, heatmap) before lowercasing; a
+    // word of the component's own name beats one of an alias.
+    const split = (n: string) => words(n.replace(/([a-z0-9])([A-Z])/g, "$1 $2"));
+    const ownWords = split(c.name);
+    const nameWords = raw.flatMap(split);
+    const summary = words(c.summary);
+    const props = Object.keys(c.props).map((n) => n.toLowerCase());
+    const docs = Object.values(c.props).flatMap((p) => words(p.doc));
+    let score = 0;
+    let matched = 0;
+    for (const t of terms) {
+      const s = names.includes(t) ? 12 : hit(t, ownWords) ? 9 : hit(t, nameWords) ? 8 : c.group.toLowerCase() === t ? 5 : hit(t, summary) ? 3 : props.includes(t) ? 2 : hit(t, docs) ? 1 : 0;
+      if (s) matched++;
+      score += s;
+    }
+    // Matching more of the query beats matching one word strongly.
+    return { c, score: score + matched * 4 * (terms.length > 1 ? 1 : 0) };
+  });
+  return scored
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || CATALOG.indexOf(a.c) - CATALOG.indexOf(b.c))
+    .map((x) => x.c);
+}
+
+/** iris_docs({query}): the best matches with their props, an example for the first, and the next few by name. */
+export function docsSearch(query: string): string {
+  const found = searchComponents(query);
+  if (!found.length) return `Nothing matches "${query}". Components: ${CATALOG.map((x) => x.name).join(", ")}`;
+  const [first, ...rest] = found.slice(0, 4);
+  const more = found.slice(4, 10);
+  return [
+    `Components for "${query}":`,
+    `${componentReference(first)}\nExample:\n\`\`\`iris\n${first.example}\n\`\`\``,
+    ...rest.map(componentReference),
+    ...(more.length ? [`Also: ${more.map((c) => c.name).join(", ")}. iris_docs(["Name"]) gives any of them.`] : []),
+  ].join("\n\n");
 }
 
 export function examplesForGroups(groups: string[]): string {

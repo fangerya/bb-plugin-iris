@@ -18,6 +18,7 @@ import { createCards } from "./server/cards";
 import { serveChunks } from "./server/chunks";
 import { registerRpc } from "./server/rpc";
 import { registerTools, type Rollout } from "./server/tools";
+import { workersOf } from "./server/reach";
 import { cliSpec } from "./server/cli";
 
 export default async function plugin(bb: BbPluginApi) {
@@ -39,15 +40,17 @@ export default async function plugin(bb: BbPluginApi) {
       default: "everywhere",
     },
     workers: {
-      type: "boolean",
-      label: "Teach agent-spawned threads too",
-      description: "Off: only top-level threads learn Iris; threads that agents spawn under them do not, which saves about 3,500 tokens of instructions in every worker session.",
-      default: false,
+      type: "select",
+      label: "What threads that agents spawn learn",
+      description: "For child threads you can see (hidden threads learn nothing unless their Iris metadata asks for it). Reports: a short set, about 650 tokens, for showing checks, screenshots, tests and numbers as cards. Full: all of Iris, about 3,000 tokens. Off: nothing. An earlier on (true) reads as Full, off as Reports.",
+      options: ["reports", "full", "off"],
+      experimental_optionLabels: { reports: "Reports", full: "Full", off: "Off" },
+      default: "reports",
     },
     skipPlugins: {
       type: "string",
       label: "Plugins whose threads skip Iris",
-      description: "Plugin ids, comma-separated, whose own top-level threads don't learn Iris (helper threads no person reads). Empty: every top-level thread learns it.",
+      description: "Plugin ids, comma-separated, whose threads don't learn Iris (helper threads no person reads). Empty: every plugin's threads may learn it.",
       default: "",
     },
     webLookups: {
@@ -61,11 +64,18 @@ export default async function plugin(bb: BbPluginApi) {
   const stance = (initial.stance === "balanced" ? "balanced" : "eager") as Stance;
   // Who learns Iris is read at every thread start, so a change applies to the next thread without a reload.
   const rolloutOf = (v: { workers?: unknown; rollout?: unknown; skipPlugins?: unknown }): Rollout => ({
-    workers: v.workers === true,
+    workers: workersOf(v.workers),
     trialOnly: v.rollout === "trial",
     skipPlugins: new Set(String(v.skipPlugins ?? "").split(",").map((s) => s.trim()).filter(Boolean)),
   });
   let rollout = rolloutOf(initial);
+  // The workers setting used to be a boolean: store its select value so bb's settings show it.
+  if (typeof (initial as { workers?: unknown }).workers === "boolean") {
+    const migrated = (initial as { workers?: unknown }).workers === true ? "full" : null;
+    void Promise.resolve()
+      .then(() => settings.experimental_set?.({ workers: migrated }))
+      .catch((e: unknown) => bb.log.warn(`Iris workers setting: ${e instanceof Error ? e.message : String(e)}`));
+  }
   let webLookups = initial.webLookups !== false;
   settings.onChange((next) => {
     webLookups = next.webLookups !== false;

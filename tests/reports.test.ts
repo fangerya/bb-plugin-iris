@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { normalizeBench, normalizeCoverage, normalizeFindings, normalizeTests } from "../core/reports";
 import { delimited, parseDataFile } from "../core/data";
-import { mainInstructions, ASK_INSTRUCTIONS, CODE_WORK_INSTRUCTIONS, docsFor, indexSections, referenceSections, SECTION_LIMIT } from "../core/prompt";
-import { CATALOG } from "../core/catalog";
+import { mainInstructions, ASK_INSTRUCTIONS, CODE_WORK_INSTRUCTIONS, DETAILED, NAME_ONLY, REPORT_COMPONENTS, SEARCH_ONLY, detailLine, docsFor, docsSearch, fullInstructions, indexSections, referenceSections, reportInstructions, searchComponents, SECTION_LIMIT } from "../core/prompt";
+import { CATALOG, GROUPS } from "../core/catalog";
 
 describe("reports", () => {
   it("reads a vitest JSON report", () => {
@@ -53,40 +53,123 @@ describe("prompt", () => {
     expect(mainInstructions("balanced").length).toBeLessThanOrEqual(SECTION_LIMIT);
     expect(CODE_WORK_INSTRUCTIONS.length).toBeLessThanOrEqual(SECTION_LIMIT);
     expect(ASK_INSTRUCTIONS.length).toBeLessThanOrEqual(SECTION_LIMIT);
+    expect(reportInstructions().length).toBeLessThanOrEqual(SECTION_LIMIT);
     for (const s of referenceSections()) expect(s.text.length, s.tool).toBeLessThanOrEqual(SECTION_LIMIT);
+    for (const s of indexSections()) expect(s.text.length, s.part).toBeLessThanOrEqual(SECTION_LIMIT);
   });
   it("documents every component", () => {
     const all = referenceSections().map((s) => s.text).join("\n");
     for (const c of CATALOG) expect(all, c.name).toContain(`<${c.name}>`);
   });
-  it("indexes every component and its required props in the always-on instructions", () => {
-    const index = indexSections();
-    for (const s of index) expect(s.text.length, s.tool).toBeLessThanOrEqual(SECTION_LIMIT);
-    const all = index.map((s) => s.text).join("\n");
+  it("indexes every component cards use, with its required props, and leaves the rest to search", () => {
+    const all = indexSections().map((s) => s.text).join("\n");
     for (const c of CATALOG) {
-      expect(all, c.name).toContain(` ${c.name}(`);
+      if (SEARCH_ONLY.has(c.name)) {
+        expect(all, c.name).not.toMatch(new RegExp(`\\b${c.name}\\b`));
+        continue;
+      }
+      if (c.name in DETAILED) expect(all, c.name).toContain(`- ${c.name}: `);
+      else if (NAME_ONLY.has(c.name)) expect(all, c.name).toMatch(new RegExp(` ${c.name}( |\\n)`));
+      else expect(all, c.name).toMatch(new RegExp(` ${c.name}\\(`));
+      if (NAME_ONLY.has(c.name)) continue;
       for (const [n, p] of Object.entries(c.props)) if (p.required) expect(all, `${c.name}.${n}`).toContain(`${n}*`);
     }
+    // One line says how to find the rest, with their count.
+    expect(all).toContain(`${SEARCH_ONLY.size} more by keyword`);
+    expect(all).toContain('iris_docs({query: "map"})');
+  });
+  it("gives the most used components every prop with what it takes, held to the catalog", () => {
+    for (const [name, hints] of Object.entries(DETAILED)) {
+      const c = CATALOG.find((x) => x.name === name);
+      expect(c, name).toBeDefined();
+      expect(Object.keys(hints).sort(), name).toEqual(Object.keys(c!.props).sort());
+      const line = detailLine(name);
+      for (const [n, p] of Object.entries(c!.props)) expect(line, `${name}.${n}`).toContain(`${n}${p.required ? "*" : ""}`);
+    }
+    expect(detailLine("Card")).toContain('state=done|live|waiting');
+    expect(detailLine("Table")).toContain("pageSize=25");
+  });
+  it("names only real components in its lists, each in one tier", () => {
+    const names = new Set(CATALOG.map((c) => c.name));
+    for (const n of [...SEARCH_ONLY, ...NAME_ONLY, ...Object.keys(DETAILED), ...REPORT_COMPONENTS]) expect(names.has(n), n).toBe(true);
+    for (const n of SEARCH_ONLY) expect(NAME_ONLY.has(n) || n in DETAILED, n).toBe(false);
+    for (const n of NAME_ONLY) expect(n in DETAILED, n).toBe(false);
+  });
+  it("never sends a search-only component's name in the rules, where an agent would reach for it unindexed", () => {
+    const rules = [mainInstructions("eager"), CODE_WORK_INSTRUCTIONS, ASK_INSTRUCTIONS, reportInstructions()].join("\n");
+    for (const n of SEARCH_ONLY) expect(rules, n).not.toMatch(new RegExp(`<${n}\\b|\\b${n}\\b(?= for| to|,|\\.)`));
   });
   it("leaves the main instructions room under the cap", () => {
     // New rules go in only by tightening others: a section near the cap truncates silently in bb.
     expect(mainInstructions("eager").length).toBeLessThanOrEqual(3_800);
   });
-  it("splits the component index evenly between its two carriers", () => {
-    const [a, b] = indexSections().map((s) => s.text.length);
-    expect(Math.abs(a - b)).toBeLessThan(800);
-    // Families stay in catalog order across the split.
-    const groups = indexSections().flatMap((s) => s.groups);
+  it("keeps the families in catalog order, each once", () => {
+    const groups = indexSections()[1].groups;
     expect(new Set(groups).size).toBe(groups.length);
+    expect([...groups].sort((a, b) => GROUPS.indexOf(a as never) - GROUPS.indexOf(b as never))).toEqual(groups);
   });
   it("keeps what every session pays for small", () => {
-    // Under 4k tokens: the rules, the index, the code-work section and iris_ask's text, all of
-    // which bb sends with every session that has Iris. Details load on demand.
-    const always = [mainInstructions("eager"), ...indexSections().map((s) => s.text), CODE_WORK_INSTRUCTIONS, ASK_INSTRUCTIONS].join("\n");
+    // The rules, the index, the code-work section and iris_ask's text: everything bb sends with
+    // every thread that learns all of Iris. Details load on demand.
+    const always = fullInstructions("eager");
+    expect(always).toBe([mainInstructions("eager"), ...indexSections().map((s) => s.text), CODE_WORK_INSTRUCTIONS, ASK_INSTRUCTIONS].join("\n\n"));
     // The marketplace listing promises under 4,000 tokens; 13,000 characters keeps that true.
     expect(always.length).toBeLessThan(13_000);
+    // 12,868 before search took the unused components out; it may not grow back. The README and
+    // site quote about 3,000 tokens (characters / 4).
+    expect(always.length).toBeLessThanOrEqual(12_300);
+    expect(fullInstructions("balanced").length).toBeLessThanOrEqual(12_300);
+  });
+  it("teaches a visible worker only how to show a report's proof, in about 650 tokens", () => {
+    const r = reportInstructions();
+    expect(r.length).toBeLessThanOrEqual(2_700);
+    for (const n of ["Acceptance", "Image", "Gallery", "Screens", "Compare", "Tests", "Delta", "Table"]) expect(r, n).toContain(`- ${n}: `);
+    expect(r).toContain("final reply");
+    // Only the report tools: iris_check and iris_docs.
+    expect(r.match(/iris_\w+/g)?.sort()).toEqual(["iris_check", "iris_docs"]);
+    expect(r).not.toContain("<state");
   });
   it("serves full docs on demand for every component", () => {
     for (const c of CATALOG) expect(docsFor([c.name]), c.name).toContain("Example:");
+  });
+});
+
+describe("component search", () => {
+  it("finds every component by its name and by each of its aliases", () => {
+    for (const c of CATALOG) {
+      expect(searchComponents(c.name)[0]?.name, c.name).toBe(c.name);
+      for (const a of c.aliases ?? []) expect(searchComponents(a).slice(0, 3).map((x) => x.name), `${c.name} as ${a}`).toContain(c.name);
+    }
+  });
+  it("finds components by what they show", () => {
+    const top = (q: string, n = 1) => searchComponents(q).slice(0, n).map((c) => c.name);
+    expect(top("map")).toEqual(["Map"]);
+    expect(top("spreadsheet")).toEqual(["Sheet"]);
+    expect(top("flame graph")).toEqual(["Flamegraph"]);
+    expect(top("kanban")).toEqual(["Board"]);
+    expect(top("time zone meeting")).toEqual(["TimeZones"]);
+    expect(top("before after screenshots", 3)).toContain("Compare");
+    expect(searchComponents("the of and")).toEqual([]);
+    // The parts of compound names count as names.
+    expect(top("heatmap", 3).sort()).toEqual(["CalendarHeatmap", "GeoHeatmap", "Heatmap"]);
+    expect(top("tree", 3)).toContain("FileTree");
+    expect(top("diagram", 3)).toContain("ErDiagram");
+    expect(top("viewer")).toEqual(["PdfViewer"]);
+    expect(top("schema diff")).toEqual(["SchemaDiff"]);
+    // Single letters match nothing; "card" counts only on its own.
+    expect(searchComponents("e")).toEqual([]);
+    expect(top("card")).toEqual(["Card"]);
+    expect(top("flame graph card", 2)).not.toContain("Card");
+  });
+  it("answers a query with the best match's props and example, and the next ones", () => {
+    const r = docsSearch("pdf");
+    expect(r).toContain("<PdfViewer>");
+    expect(r).toContain("Example:");
+    expect(docsSearch("zzqx")).toContain('Nothing matches "zzqx"');
+  });
+  it("points an unknown name at the closest components", () => {
+    const r = docsFor(["Spreadsheet view"]);
+    expect(r).toContain("not an Iris component name");
+    expect(r).toContain("Sheet");
   });
 });

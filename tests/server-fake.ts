@@ -10,6 +10,7 @@ export interface FakeThread {
   id: string;
   projectId: string;
   parentThreadId?: string | null;
+  visibility?: "visible" | "hidden";
   deletedAt?: number | null;
   archivedAt?: number | null;
   title?: string;
@@ -29,6 +30,8 @@ export interface Fake {
   published: { channel: string; payload: unknown }[];
   configure: ((context: unknown) => { tools: string[]; skills: string[]; instructions?: string }) | null;
   settingsListeners: ((next: Record<string, unknown>, prev: Record<string, unknown>) => void)[];
+  /** What the plugin wrote to its settings with experimental_set. */
+  settingsWrites: Record<string, unknown>[];
   eventListeners: Map<string, ((payload: unknown) => unknown)[]>;
   /** Deliver a fake bb lifecycle event (e.g. "thread.archived") and await its listeners. */
   emit(event: string, payload: unknown): Promise<void>;
@@ -61,6 +64,7 @@ export function fakeBb(opts: { pluginId?: string; settings?: Record<string, unkn
   const services: Fake["services"] = new Map();
   const published: Fake["published"] = [];
   const settingsListeners: Fake["settingsListeners"] = [];
+  const settingsWrites: Fake["settingsWrites"] = [];
   const eventListeners: Fake["eventListeners"] = new Map();
   const fake = { configure: null } as { configure: Fake["configure"] };
 
@@ -69,6 +73,7 @@ export function fakeBb(opts: { pluginId?: string; settings?: Record<string, unkn
     id: t.id,
     projectId: t.projectId,
     parentThreadId: t.parentThreadId ?? null,
+    visibility: t.visibility ?? "visible",
     deletedAt: t.deletedAt ?? null,
     archivedAt: t.archivedAt ?? null,
     title: t.title ?? t.id,
@@ -141,8 +146,9 @@ export function fakeBb(opts: { pluginId?: string; settings?: Record<string, unkn
     pluginId: opts.pluginId ?? "iris",
     settings: {
       define: () => ({
-        get: async () => ({ stance: "eager", rollout: "everywhere", workers: false, skipPlugins: "", webLookups: true, ...opts.settings }),
+        get: async () => ({ stance: "eager", rollout: "everywhere", workers: "reports", skipPlugins: "", webLookups: true, ...opts.settings }),
         onChange: (fn: Fake["settingsListeners"][number]) => settingsListeners.push(fn),
+        experimental_set: async (values: Record<string, unknown>) => void settingsWrites.push(values),
       }),
     },
     storage: {
@@ -198,6 +204,7 @@ export function fakeBb(opts: { pluginId?: string; settings?: Record<string, unkn
       return fake.configure;
     },
     settingsListeners,
+    settingsWrites,
     eventListeners,
     async emit(event, payload) {
       for (const fn of eventListeners.get(event) ?? []) await fn(payload);

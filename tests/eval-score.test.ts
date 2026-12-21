@@ -207,6 +207,13 @@ describe("eval tools", () => {
 });
 
 describe("eval cases", () => {
+  it("marks every case whose components are all search-only, so the gate is watched for it", async () => {
+    const { SEARCH_ONLY } = await import("../core/prompt");
+    for (const { c } of loadCases().cases) {
+      const onlySearch = c.expect.length > 0 && c.expect.every((n) => SEARCH_ONLY.has(n));
+      expect(Boolean(c.note?.includes("search-only")), c.id).toBe(onlySearch);
+    }
+  });
   it("name real components and tools, and every fixture resolves and checks", () => {
     const { cases, problems } = loadCases();
     expect(problems).toEqual([]);
