@@ -308,7 +308,7 @@ export function Landing({ theme, setTheme }: { theme: ThemeName; setTheme: (t: T
             </li>
             <li>
               <Glyph name="smartphone" size={18} />
-              <b>At home on your phone.</b> Cards stack to fit a narrow screen, and a drag on a divider, map or board stays in the card instead of swiping the thread away.
+              <b>At home on your phone.</b> A table that doesn't fit stacks into one block per row, led by its name and status; on a wide screen it grows past the text column instead. Cards stack to fit a narrow screen, and a drag on a divider, map or board stays in the card instead of swiping the thread away.
             </li>
             <li>
               <Glyph name="feather" size={18} />
