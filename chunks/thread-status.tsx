@@ -5,7 +5,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
-import { Glyph, Shimmer, cn, useEnv, useNow } from "@iris/ui";
+import { Chip, Glyph, Shimmer, cn, useEnv, useNow } from "@iris/ui";
 import { isPendingValue } from "../core/evaluate";
 import { type LoadErrors, STATE_LABEL, type StatusModel, type StatusStep, type SubthreadRow, type ThreadState, type WaitingItem, ageText, readStatus, rollupText } from "../core/thread-status";
 import type { ViewProps } from "../ui/render";
@@ -168,7 +168,7 @@ function StepBar({ steps }: { steps: StatusStep[] }) {
   return (
     <div className="mt-2 flex h-1.5 w-full gap-1" role="img" aria-label={steps.map((s) => `${s.label}: ${s.state}`).join(", ")}>
       {steps.map((s, k) => (
-        <span key={k} className="h-full min-w-[4px] flex-1 rounded-full" style={{ background: color(s) }} />
+        <span key={k} className="h-full min-w-1.5 flex-1 rounded-full" style={{ background: color(s) }} />
       ))}
     </div>
   );
@@ -239,7 +239,7 @@ function WaitingList({ items, now, sample, titled }: { items: WaitingItem[]; now
           const go = !sample && w.threadId && w.threadId !== threadId ? () => navigate.toThread(w.threadId as string) : null;
           const body = (
             <>
-              <Glyph name={WAIT_ICON[w.kind]} size={14} color={palette.tone.warn} className="mt-[2px] shrink-0" />
+              <Glyph name={WAIT_ICON[w.kind]} size={14} color={palette.tone.warn} className="mt-0.5 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className={cn("block break-words text-[13px]", !w.title && "text-muted-foreground")}>{w.title ?? WAIT_FALLBACK[w.kind]}</span>
                 <span className="flex min-w-0 text-[11.5px] text-muted-foreground">
@@ -292,17 +292,16 @@ function Subthreads({ m, now, sample }: { m: StatusModel; now: number; sample: b
 }
 
 function SubthreadLine({ t, now, go }: { t: SubthreadRow; now: number; go: (() => void) | null }) {
-  const { palette } = useEnv();
   const inner = (
     <>
       <Dot state={t.state} />
       <span className="min-w-0 flex-1 truncate text-[13px]">{t.title}</span>
       {t.state !== "idle" ? (
-        <span className="shrink-0 text-xs" style={{ color: t.state === "working" ? undefined : toneOf(palette, t.state) }}>
+        <Chip tone={t.state === "working" ? "info" : t.state === "waiting" ? "warn" : t.state === "failed" ? "bad" : "good"} className="shrink-0">
           {STATE_LABEL[t.state]}
-        </span>
+        </Chip>
       ) : null}
-      {t.updatedAt ? <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground @max-sm/iris:w-auto">{ageText(t.updatedAt, now)}</span> : null}
+      {t.updatedAt ? <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{ageText(t.updatedAt, now)}</span> : null}
     </>
   );
   return go ? (
