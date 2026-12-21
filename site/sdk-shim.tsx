@@ -168,9 +168,9 @@ export function useSdk() {
 /** The site gets no realtime signals from bb: handlers never run. */
 export function useRealtime(_channel: string, _handler: (payload: unknown) => void) {}
 
-/** The site has no plugin settings: every setting reads as unset, so defaults apply. */
+/** Iris's own settings as bb would give them on the site: the defaults that matter here (the linked-screenshot strip is on, the status row off). */
 export function useSettings() {
-  return { values: undefined as Record<string, string | number | boolean> | undefined, isLoading: false };
+  return { values: { mediaStrip: true } as Record<string, string | number | boolean> | undefined, isLoading: false };
 }
 
 export function experimental_useRpcKeyedQuery(_options: unknown) {
@@ -221,11 +221,6 @@ export function experimental_useQuestionFormHost() {
     registerChoiceHandler: () => () => {},
     registerActionHandler: () => () => {},
   };
-}
-
-/** Iris's own settings as bb would give them: every default. */
-export function useSettings() {
-  return { values: { mediaStrip: true }, isLoading: false };
 }
 
 /** The site draws no bb timeline: every message counts as on screen. */
