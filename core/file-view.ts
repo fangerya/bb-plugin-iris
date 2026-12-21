@@ -74,13 +74,13 @@ export function viewerSource(kind: Exclude<ViewerKind, "card">, file: string, he
 
 /** bb's own view in an exclusive slot's pick map. */
 export const BUILTIN_PICK = "__builtin__";
-const AUTOMATIC_PICK = "__automatic__";
 
 /**
  * bb's rule for a key nobody picked ("Automatic") hands it to the first plugin the person installed,
- * which would make Iris the default viewer for every CSV. For each of Iris's keys with no pick yet,
- * this writes bb's own preview, once: `done` holds keys already handled, so a pick the person later
- * clears is never written again. Keys that already have a pick are left alone and marked done.
+ * which would make Iris the default viewer for every CSV. For each of Iris's keys with no entry
+ * yet, this writes bb's own preview, once: `done` holds keys already handled, so an entry the
+ * person later clears is never written again. A key with any entry, including an explicit
+ * "__automatic__" the person chose, is left alone and marked done.
  */
 export function keepBuiltinPicks(current: Readonly<Record<string, string>> | undefined, keys: readonly string[], done: ReadonlySet<string>): { next: Record<string, string>; added: string[]; handled: string[] } {
   const next: Record<string, string> = { ...current };
@@ -88,8 +88,7 @@ export function keepBuiltinPicks(current: Readonly<Record<string, string>> | und
   const handled: string[] = [];
   for (const key of keys) {
     if (done.has(key)) continue;
-    const pick = next[key];
-    if (pick === undefined || pick === AUTOMATIC_PICK) {
+    if (next[key] === undefined) {
       next[key] = BUILTIN_PICK;
       added.push(key);
     }

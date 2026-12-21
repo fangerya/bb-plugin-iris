@@ -23,6 +23,8 @@ const ASPECT_MIN = 0.5;
 const ASPECT_MAX = 1.9;
 /** While a reply may still be streaming, how often the strip asks again. */
 export const UNSETTLED_RETRY_MS = 4_000;
+/** How long a reply's seq must hold still before the strip reads it. */
+export const SEQ_SETTLE_MS = 1_500;
 /** A lease URL this close to expiry is asked for again before it is drawn. */
 const LEASE_MARGIN_MS = 60_000;
 
@@ -76,16 +78,28 @@ export function MessageMediaStrip({ message }: ExperimentalMessageMetadataProps)
   const [result, setResult] = useState<MessageMediaResult | null>(null);
   const active = message.role === "assistant" && !off && seen;
   const { threadId, id, messageSeq } = message;
+  // A streaming reply's seq moves with every update: read once it holds still, and while it keeps
+  // moving, at most every UNSETTLED_RETRY_MS with the latest seq.
+  const seqRef = useRef(messageSeq);
+  seqRef.current = messageSeq;
+  const [stableSeq, setStableSeq] = useState(messageSeq);
+  useEffect(() => {
+    if (messageSeq === stableSeq) return;
+    const t = setTimeout(() => setStableSeq(messageSeq), SEQ_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [messageSeq, stableSeq]);
   useEffect(() => {
     if (!active) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
-      void readMessageMedia(rpc, threadId, id, messageSeq).then((r) => {
+      void readMessageMedia(rpc, threadId, id, seqRef.current).then((r) => {
         if (!live) return;
         setResult((prev) => (prev && JSON.stringify(prev) === JSON.stringify(r) ? prev : r));
         // A reply still streaming links more as it goes: ask again while it shows.
         if (r.ok && !r.settled) timer = setTimeout(ask, UNSETTLED_RETRY_MS);
+        // Stream URLs are leases: ask for fresh ones before these run out.
+        else if (r.ok && r.items.length && r.expiresAtMs !== null) timer = setTimeout(ask, Math.max(10_000, r.expiresAtMs - LEASE_MARGIN_MS - Date.now()));
       });
     };
     ask();
@@ -93,7 +107,7 @@ export function MessageMediaStrip({ message }: ExperimentalMessageMetadataProps)
       live = false;
       clearTimeout(timer);
     };
-  }, [active, rpc, threadId, id, messageSeq]);
+  }, [active, rpc, threadId, id, stableSeq]);
   if (!active || !result?.ok || !result.items.length) return null;
   return <MediaStrip items={result.items} threadId={threadId} />;
 }

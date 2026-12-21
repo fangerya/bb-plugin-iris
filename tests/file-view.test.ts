@@ -54,10 +54,11 @@ describe("which files Iris opens, and as what", () => {
 
 describe("bb's preview stays the default", () => {
   it("writes bb's own preview for keys nobody picked, once, and never over a pick", () => {
-    const plan = keepBuiltinPicks({ csv: "other/grid", json: "__automatic__" }, ["csv", "json", "har"], new Set(["har"]));
-    expect(plan.next).toEqual({ csv: "other/grid", json: BUILTIN_PICK });
-    expect(plan.added).toEqual(["json"]);
-    expect(plan.handled).toEqual(["csv", "json"]);
+    const plan = keepBuiltinPicks({ csv: "other/grid", json: "__automatic__" }, ["csv", "json", "har", "tsv"], new Set(["har"]));
+    // An explicit Automatic is the person's choice: kept.
+    expect(plan.next).toEqual({ csv: "other/grid", json: "__automatic__", tsv: BUILTIN_PICK });
+    expect(plan.added).toEqual(["tsv"]);
+    expect(plan.handled).toEqual(["csv", "json", "tsv"]);
     expect(keepBuiltinPicks(undefined, ["iris"], new Set()).next).toEqual({ iris: BUILTIN_PICK });
   });
 

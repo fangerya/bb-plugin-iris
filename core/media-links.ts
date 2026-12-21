@@ -96,10 +96,13 @@ export function mediaLinks(text: string): MediaLink[] {
   };
   // Positions keep the order a reader meets the links in, across both kinds of mention.
   const found: { at: number; raw: string }[] = [];
-  const rest = body.replace(MD_LINK, (whole, bang: string, target: string, at: number) => {
-    if (!bang) found.push({ at, raw: target });
-    return " ".repeat(whole.length);
-  });
+  const rest = body
+    .replace(MD_LINK, (whole, bang: string, target: string, at: number) => {
+      if (!bang) found.push({ at, raw: target });
+      return " ".repeat(whole.length);
+    })
+    // A link markdown doesn't read as one ([shot](a b.png)) names no file: none of its words count as bare paths.
+    .replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, (whole) => " ".repeat(whole.length));
   const bare = rest.replace(URL, (u) => " ".repeat(u.length));
   for (const m of bare.matchAll(BARE)) found.push({ at: m.index ?? 0, raw: m[0] });
   found.sort((a, b) => a.at - b.at);
@@ -161,7 +164,8 @@ export function mediaTiles<T extends MediaLink>(items: readonly T[]): MediaTile<
     if (placed.has(it)) continue;
     const p = pairKey(it.path);
     const entry = p ? sides.get(`${it.kind}\0${p.key}`) : undefined;
-    if (entry?.before && entry.after) {
+    // Only the two files that make the pair join it; a third with the same key (x_before beside x-before) stays single.
+    if (entry?.before && entry.after && (it === entry.before || it === entry.after)) {
       placed.add(entry.before);
       placed.add(entry.after);
       tiles.push({ kind: "pair", before: entry.before, after: entry.after, label: entry.label });

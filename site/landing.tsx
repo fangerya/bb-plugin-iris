@@ -303,7 +303,7 @@ export function Landing({ theme, setTheme }: { theme: ThemeName; setTheme: (t: T
               <b>See the screenshots a reply links.</b> When any agent links images or clips, even one that never heard of Iris, a row of thumbnails sits above its reply. A click opens them full size; before and after pairs open side by side. <a href={`#/play?strip=${encode(STRIP_SAMPLE)}`}>Try it in the playground</a>.
             </li>
             <li>
-              <Glyph name="file-spreadsheet" size={18} />
+              <Glyph name="table-2" size={18} />
               <b>Open data files as cards.</b> Under Open with, Iris draws a CSV, TSV or JSON Lines file as a data grid, a HAR as a network waterfall, a .cpuprofile as a flame graph, lcov.info as coverage, JSON as a tree and a .iris file as its card. bb's own preview stays the default. <a href="#/play?open=test-runs.csv">Open a sample</a>.
             </li>
             <li>

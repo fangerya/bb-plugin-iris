@@ -50,6 +50,10 @@ describe("media links in a reply", () => {
     expect(paths("[spaced](<shots/with space.png>)")).toEqual(["shots/with space.png"]);
   });
 
+  it("reads no file from a link markdown doesn't parse", () => {
+    expect(paths("[shot](a b.png) and c.png")).toEqual(["c.png"]);
+  });
+
   it("reads at most MAX_LINKS links from one reply", () => {
     const text = Array.from({ length: MAX_LINKS + 20 }, (_, i) => `s/${i}.png`).join(" ");
     expect(mediaLinks(text)).toHaveLength(MAX_LINKS);
@@ -76,6 +80,11 @@ describe("before and after pairs", () => {
     const items = paths("a.png home-after.png b.png home-before.png before/x.png after/x.png after/y.png").map((p) => ({ path: p, kind: "image" as const }));
     const tiles = mediaTiles(items);
     expect(tiles.map((t) => (t.kind === "pair" ? `pair:${t.before.path}|${t.after.path}` : t.item.path))).toEqual(["a.png", "pair:home-before.png|home-after.png", "b.png", "pair:before/x.png|after/x.png", "after/y.png"]);
+  });
+
+  it("keeps a third file with a pair's key single, with no duplicate pair", () => {
+    const tiles = mediaTiles(["x-before.png", "x-after.png", "x_before.png"].map((p) => ({ path: p, kind: "image" as const })));
+    expect(tiles.map((t) => (t.kind === "pair" ? "pair" : t.item.path))).toEqual(["pair", "x_before.png"]);
   });
 
   it("never pairs an image with a video, or a lone side", () => {
@@ -126,13 +135,17 @@ describe("the server read", () => {
   });
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-  function setup(opts: { text: string; role?: "assistant" | "user"; after?: number; status?: string; enabled?: boolean }) {
+  type R = { id: string; role: "assistant" | "user"; text: string };
+  function setup(opts: { text: string; role?: "assistant" | "user"; after?: number; status?: string; enabled?: boolean; rows?: R[] }) {
     const fake = fakeBb();
     fake.threads.set("thr_a", { id: "thr_a", projectId: "p", environment: { id: "env", path: ws, hostId: "host_local" }, storage });
+    // The thread's messages; msg_1 is the one asked for, followed by `after` more.
+    const rows: R[] = opts.rows ?? [{ id: "msg_1", role: opts.role ?? "assistant", text: opts.text }, ...Array.from({ length: opts.after ?? 1 }, (_, i) => ({ id: `next_${i}`, role: "user" as const, text: "" }))];
     let reads = 0;
-    fake.override("threads.message", ((args: { threadId: string; seq: number }) => {
+    fake.override("threads.message", ((args: { threadId: string; seq: number; before?: number; after?: number }) => {
       reads++;
-      return { message: { id: "msg_1", role: opts.role ?? "assistant", text: opts.text, messageSeq: args.seq }, before: [], after: Array.from({ length: opts.after ?? 1 }, () => ({})) };
+      const at = Math.min(args.seq, rows.length - 1);
+      return { message: rows[at], before: rows.slice(Math.max(0, at - (args.before ?? 0)), at), after: rows.slice(at + 1, at + 1 + (args.after ?? 0)) };
     }) as never);
     const get = fake.bb.sdk.threads.get;
     fake.override("threads.get", (async (args: { threadId: string }) => ({ ...(await get(args as never)), status: opts.status ?? "idle" })) as never);
@@ -142,7 +155,7 @@ describe("the server read", () => {
 
   it("answers the linked files with stream URLs, leaving out paths outside the thread", async () => {
     const { strip } = setup({ text: `Shots: shots/a.png, ${storage}/b.png and /etc/secret.png` });
-    const r = await strip.messageMedia("thr_a", "msg_1", 7);
+    const r = await strip.messageMedia("thr_a", "msg_1", 0);
     expect(r.ok && r.items.map((i) => i.path)).toEqual(["shots/a.png", `${storage}/b.png`]);
     expect(r.ok && r.items[0].url).toMatch(/^http:\/\/preview\/.+\/shots\/a\.png$/);
     expect(r.ok && r.settled).toBe(true);
@@ -150,26 +163,50 @@ describe("the server read", () => {
 
   it("reads a settled reply's text once", async () => {
     const { strip, reads } = setup({ text: "shots/a.png" });
-    await Promise.all([strip.messageMedia("thr_a", "msg_1", 7), strip.messageMedia("thr_a", "msg_1", 7)]);
-    await strip.messageMedia("thr_a", "msg_1", 7);
+    await Promise.all([strip.messageMedia("thr_a", "msg_1", 0), strip.messageMedia("thr_a", "msg_1", 0)]);
+    await strip.messageMedia("thr_a", "msg_1", 0);
     expect(reads()).toBe(1);
   });
 
   it("asks again while the thread's latest reply may still stream", async () => {
     const { strip, reads } = setup({ text: "shots/a.png", after: 0, status: "active" });
-    const r = await strip.messageMedia("thr_a", "msg_1", 7);
+    const r = await strip.messageMedia("thr_a", "msg_1", 0);
     expect(r.ok && r.settled).toBe(false);
-    await strip.messageMedia("thr_a", "msg_1", 7);
+    await strip.messageMedia("thr_a", "msg_1", 0);
     expect(reads()).toBe(2);
   });
 
+  it("reads a screenful of replies with one read, and never caches the running thread's last reply", async () => {
+    const rows: R[] = [
+      { id: "m0", role: "assistant", text: "shots/a.png" },
+      { id: "m1", role: "user", text: "more" },
+      { id: "m2", role: "assistant", text: `${storage}/b.png` },
+      { id: "m3", role: "assistant", text: "shots/a.png, still going" },
+    ];
+    const { strip, reads } = setup({ text: "", rows, status: "active" });
+    const r0 = await strip.messageMedia("thr_a", "m0", 0);
+    expect(r0.ok && r0.items.map((i) => i.path)).toEqual(["shots/a.png"]);
+    const r2 = await strip.messageMedia("thr_a", "m2", 2);
+    expect(r2.ok && r2.settled).toBe(true);
+    expect(reads()).toBe(1);
+    const r3 = await strip.messageMedia("thr_a", "m3", 3);
+    expect(r3.ok && r3.settled).toBe(false);
+    await strip.messageMedia("thr_a", "m3", 3);
+    expect(reads()).toBe(3);
+  });
+
+  it("matches a card's workspace path with a reply's absolute link to the same file", async () => {
+    const text = `\`\`\`iris\n<Image src="shots/a.png" />\n\`\`\`\nSee ${ws}/shots/a.png`;
+    expect(await setup({ text }).strip.messageMedia("thr_a", "msg_1", 0)).toMatchObject({ ok: true, items: [] });
+  });
+
   it("draws nothing for a person's message, a moved seq, files a card shows, or with the setting off", async () => {
-    expect(await setup({ text: "shots/a.png", role: "user" }).strip.messageMedia("thr_a", "msg_1", 7)).toMatchObject({ ok: true, items: [] });
+    expect(await setup({ text: "shots/a.png", role: "user" }).strip.messageMedia("thr_a", "msg_1", 0)).toMatchObject({ ok: true, items: [] });
     expect(await setup({ text: "shots/a.png" }).strip.messageMedia("thr_a", "msg_other", 7)).toMatchObject({ ok: true, items: [], settled: false });
     const card = `\`\`\`iris\n<Image src="$BB_THREAD_STORAGE/b.png" />\n\`\`\`\nAlso ${storage}/b.png`;
-    expect(await setup({ text: card }).strip.messageMedia("thr_a", "msg_1", 7)).toMatchObject({ ok: true, items: [] });
+    expect(await setup({ text: card }).strip.messageMedia("thr_a", "msg_1", 0)).toMatchObject({ ok: true, items: [] });
     const off = setup({ text: "shots/a.png", enabled: false });
-    expect(await off.strip.messageMedia("thr_a", "msg_1", 7)).toMatchObject({ ok: true, items: [] });
+    expect(await off.strip.messageMedia("thr_a", "msg_1", 0)).toMatchObject({ ok: true, items: [] });
     expect(off.reads()).toBe(0);
   });
 });

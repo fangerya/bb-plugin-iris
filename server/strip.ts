@@ -1,75 +1,96 @@
-// The media strip's server half: a reply's text, read once by its message seq (bb gives the strip
-// slot ids, not text), turned into the image and video files it links, each with a URL the browser
+// The media strip's server half: a reply's text, read by its message seq (bb gives the strip slot
+// ids, not text), turned into the image and video files it links, each with a URL the browser
 // streams from. Files go through the same resolver and preview leases as Image and the players
 // (files.ts), so the strip reads nothing a card couldn't.
+//
+// Reading a message makes bb build the thread's conversation, so reads are few: one thread's reads
+// run one at a time, each read takes the messages around it too (bb's limit, 20 each side), and
+// every settled message's links are remembered by id, so a screenful of replies costs one read.
 import path from "node:path";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { mediaLinks, pathsInCards, type MediaLink } from "../core/media-links";
 import type { MessageMediaResult, StripItem } from "../shared/rpc";
-import { Lru } from "./cache";
+import { KeyedQueue, Lru } from "./cache";
 import type { Files } from "./files";
 
-/** Statuses in which the thread's latest reply may still be streaming. */
-const RUNNING = new Set(["active", "starting", "pending"]);
+/** Statuses in which the thread's latest reply may still be changing. */
+const RUNNING = new Set(["active", "starting", "pending", "stopping"]);
+/** Messages bb returns on each side of the one asked for (THREAD_MESSAGE_CONTEXT_LIMIT). */
+export const NEIGHBORS = 20;
 
-type Links = { messageId: string; seq: number; links: MediaLink[]; settled: boolean };
+type Row = { id: string; role: "assistant" | "user"; text: string };
+type Links = { links: MediaLink[]; settled: boolean };
 
 export function createStrip(deps: { bb: BbPluginApi; files: Files; enabled: () => boolean }) {
   const { bb, files } = deps;
-  /** Settled replies' links by thread and message: each reply's text is read once. */
-  const settled = new Lru<string, Links>(1000);
-  /** Reads in flight, so the same reply asked for twice at once costs one read. */
-  const inflight = new Map<string, Promise<Links>>();
+  /** Settled messages' links by thread and message id: each message's text is read once. */
+  const settled = new Lru<string, Links>(2000);
+  const queue = new KeyedQueue();
+  const key = (threadId: string, messageId: string) => `${threadId}\0${messageId}`;
+
+  /** A path as the thread's own roots name it, so a card's path and a reply's link to one file match. */
+  async function normalizer(threadId: string): Promise<(p: string) => string> {
+    let ws: string | null = null;
+    try {
+      ws = (await files.threadRoots(threadId)).workspace?.path ?? null;
+    } catch {
+      ws = null;
+    }
+    return (p: string) => {
+      if (ws && path.isAbsolute(p)) {
+        const rel = path.relative(ws, p);
+        if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) return rel.split(path.sep).join("/");
+      }
+      return p;
+    };
+  }
+
+  async function linksOfRow(threadId: string, row: Row, norm: (p: string) => string): Promise<MediaLink[]> {
+    if (row.role !== "assistant") return [];
+    const shown = new Set<string>();
+    for (const p of pathsInCards(row.id, row.text)) {
+      shown.add(p);
+      shown.add(norm(await files.storageRelative(threadId, p)));
+    }
+    const out: MediaLink[] = [];
+    for (const l of mediaLinks(row.text)) {
+      if (shown.has(l.path) || shown.has(norm(await files.storageRelative(threadId, l.path)))) continue;
+      out.push(l);
+    }
+    return out;
+  }
 
   async function readLinks(threadId: string, messageId: string, seq: number): Promise<Links> {
-    const r = await bb.sdk.threads.message({ threadId, seq, after: 1 });
-    const m = r.message;
-    // The seq names another message (a stale strip after a rewind): nothing to show, ask again later.
-    if (m.id !== messageId) return { messageId, seq, links: [], settled: false };
-    if (m.role !== "assistant") return { messageId, seq, links: [], settled: true };
-    // A reply with another message after it is final; the thread's last one is final once the thread rests.
-    let done = r.after.length > 0;
-    if (!done) {
-      const t = (await bb.sdk.threads.get({ threadId })) as { status?: unknown; runtime?: { status?: unknown } };
-      const status = String(t.runtime?.status ?? t.status ?? "");
-      done = !RUNNING.has(status);
+    const hit = settled.get(key(threadId, messageId));
+    if (hit) return hit;
+    // The thread's status first: a reply that finishes between the two reads then reads as still
+    // running and is asked for again, never cached cut off.
+    const t = (await bb.sdk.threads.get({ threadId })) as { status?: unknown; runtime?: { status?: unknown } };
+    const running = RUNNING.has(String(t.runtime?.status ?? t.status ?? ""));
+    const r = await bb.sdk.threads.message({ threadId, seq, before: NEIGHBORS, after: NEIGHBORS });
+    const norm = await normalizer(threadId);
+    const rows: Row[] = [...r.before, r.message, ...r.after].map((m) => ({ id: m.id, role: m.role, text: m.text }));
+    // Every message but the thread's last is final; the last is final once the thread rests.
+    const last = r.after.length ? r.after[r.after.length - 1].id : r.message.id;
+    let answer: Links = { links: [], settled: false };
+    for (const row of rows) {
+      const final = row.id !== last || !running;
+      const k = key(threadId, row.id);
+      if (row.id !== messageId && (!final || settled.peek(k))) continue;
+      const l: Links = { links: await linksOfRow(threadId, row, norm), settled: final };
+      if (final) settled.set(k, l);
+      if (row.id === messageId) answer = l;
     }
-    const shown = pathsInCards(m.id, m.text);
-    const normalShown = new Set(await Promise.all([...shown].map((p) => files.storageRelative(threadId, p))));
-    const links: MediaLink[] = [];
-    for (const l of mediaLinks(m.text)) {
-      if (shown.has(l.path)) continue;
-      const normal = await files.storageRelative(threadId, l.path);
-      if (normalShown.has(normal) || shown.has(normal)) continue;
-      links.push(l);
-    }
-    return { messageId, seq, links, settled: done };
+    // The seq names another message (a stale strip after a rewind): nothing now, ask again later.
+    return rows.some((row) => row.id === messageId) ? answer : { links: [], settled: false };
   }
 
-  function linksOf(threadId: string, messageId: string, seq: number): Promise<Links> {
-    const key = `${threadId}\0${messageId}`;
-    const hit = settled.get(key);
-    if (hit) return Promise.resolve(hit);
-    const flightKey = `${key}\0${seq}`;
-    let p = inflight.get(flightKey);
-    if (!p) {
-      p = readLinks(threadId, messageId, seq)
-        .then((l) => {
-          if (l.settled) settled.set(key, l);
-          return l;
-        })
-        .finally(() => inflight.delete(flightKey));
-      inflight.set(flightKey, p);
-    }
-    return p;
-  }
-
-  /** The reply's linked media with stream URLs. A file outside the thread's roots is left out. */
+  /** The reply's linked media with stream URLs. A file outside the thread's roots, or one bb can't lease, is left out. */
   async function messageMedia(threadId: string, messageId: string, seq: number): Promise<MessageMediaResult> {
     if (!deps.enabled()) return { ok: true, items: [], settled: true, expiresAtMs: null };
     let l: Links;
     try {
-      l = await linksOf(threadId, messageId, seq);
+      l = settled.get(key(threadId, messageId)) ?? (await queue.run(threadId, () => readLinks(threadId, messageId, seq)));
     } catch (cause) {
       return { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -78,17 +99,15 @@ export function createStrip(deps: { bb: BbPluginApi; files: Files; enabled: () =
     for (const link of l.links) {
       const where = await files.resolvePath(threadId, link.path);
       if (!where.ok || path.resolve(where.target) === path.resolve(where.root.path)) continue;
-      let url: string | null = null;
       try {
         // One lease per root, cached by files.ts, so twelve tiles cost one lease.
         const lease = await files.leaseRoot(where.root);
-        url = `${lease.baseUrl}/${path.relative(where.root.path, where.target).split(path.sep).map(encodeURIComponent).join("/")}`;
+        const url = `${lease.baseUrl}/${path.relative(where.root.path, where.target).split(path.sep).map(encodeURIComponent).join("/")}`;
         expiresAtMs = expiresAtMs === null ? lease.expiresAtMs : Math.min(expiresAtMs, lease.expiresAtMs);
+        items.push({ path: link.path, kind: link.kind, url });
       } catch {
-        // No lease: the tile asks for the file on its own (file_url falls back to a data URL).
-        url = null;
+        // No lease: no tile, rather than reading the file whole into the page.
       }
-      items.push({ path: link.path, kind: link.kind, url });
     }
     return { ok: true, items, settled: l.settled, expiresAtMs };
   }
