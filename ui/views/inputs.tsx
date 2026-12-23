@@ -316,7 +316,7 @@ export function ButtonView({ props, text }: ViewProps) {
       type="button"
       disabled={props.disabled === true || env.streaming}
       onClick={() => env.run(props.onClick)}
-      className={cn("iris-hit inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full font-medium transition-[opacity,background-color] disabled:pointer-events-none disabled:opacity-50", props.size === "sm" ? "h-7 px-3 text-[12.5px]" : "h-8 px-3.5 text-[13px]", BUTTON[variant] ?? BUTTON.secondary)}
+      className={cn("iris-hit inline-flex h-fit w-fit shrink-0 items-center justify-center gap-1.5 rounded-full text-center font-medium transition-[opacity,background-color] disabled:pointer-events-none disabled:opacity-50", props.size === "sm" ? "min-h-7 px-3 py-1 text-[12.5px] leading-tight" : "min-h-8 px-3.5 py-1.5 text-[13px] leading-tight", BUTTON[variant] ?? BUTTON.secondary)}
     >
       {props.icon ? <Glyph name={props.icon} size={14} /> : null}
       {text}
