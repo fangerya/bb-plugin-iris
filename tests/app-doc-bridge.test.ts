@@ -27,6 +27,23 @@ class KeyboardEvent extends UIEvent {
   }
 }
 
+/** A picture in the page: its source, its drawn size, and whether it sits inside a control. */
+class FakeImage {
+  tagName = "IMG";
+  naturalWidth = 600;
+  style = {};
+  constructor(
+    readonly src: string,
+    readonly alt = "",
+    readonly at: { width?: number; control?: boolean; cursor?: string } = {},
+  ) {}
+  get cursor() {
+    return this.at.cursor;
+  }
+  closest = (selector: string) => (this.at.control && selector.includes("button") ? {} : null);
+  getBoundingClientRect = () => ({ width: this.at.width ?? 300, height: 160 });
+}
+
 function boot(kind: AppKind) {
   const script = /<script>([\s\S]*?)<\/script>/.exec(head("", {}, kind, "", "nonce-1"))![1];
   const posted: { type: string; data: unknown }[] = [];
@@ -36,6 +53,7 @@ function boot(kind: AppKind) {
   let rootHeight = 100;
   const root = { id: "root", getBoundingClientRect: () => ({ height: rootHeight, bottom: rootHeight, width: 10 }) };
   const documentElement = { scrollHeight: 300, id: "html" };
+  const images: FakeImage[] = [];
   const window: Record<string, unknown> = {
     parent: {
       postMessage: (m: { type: string; data: unknown }, _o: string, transfer?: MessagePort[]) => {
@@ -57,8 +75,8 @@ function boot(kind: AppKind) {
         this.targets.push(t);
       }
     },
-    document: { getElementById: (id: string) => (id === "root" ? root : null), documentElement, body: null, addEventListener: () => undefined },
-    getComputedStyle: () => ({ marginBottom: "0" }),
+    document: { getElementById: (id: string) => (id === "root" ? root : null), documentElement, body: null, images, addEventListener: () => undefined },
+    getComputedStyle: (el: Partial<FakeImage>) => ({ marginBottom: "0", cursor: el.cursor ?? "auto" }),
     innerHeight: 300,
     scrollY: 0,
   };
@@ -67,7 +85,7 @@ function boot(kind: AppKind) {
   window.Object = Object;
   runInNewContext(script, window);
   const fire = (t: string, e?: unknown) => handlers.get(t)?.forEach((f) => f(e));
-  return { posted, ports, observers, fire, root, documentElement, window: runInNewContext("window", window) as object, setRoot: (h: number) => (rootHeight = h), iris: window.iris as Record<string, (v: unknown) => void> };
+  return { images, posted, ports, observers, fire, root, documentElement, window: runInNewContext("window", window) as object, setRoot: (h: number) => (rootHeight = h), iris: window.iris as Record<string, (v: unknown) => void> };
 }
 
 describe("frame bridge", () => {
@@ -137,5 +155,28 @@ describe("frame bridge", () => {
   it("still watches the document for an HTML page", () => {
     const b = boot("html");
     expect(b.observers[0].targets).toContain(b.documentElement);
+  });
+
+  it("hands over the page's pictures when one is clicked, and leaves the page its controls", async () => {
+    const b = boot("html");
+    const red = new FakeImage("data:image/png;base64,AA", "Red");
+    const blue = new FakeImage("data:image/svg+xml,%3Csvg/%3E", "Blue");
+    const inButton = new FakeImage("data:image/png;base64,BB", "In a button", { control: true });
+    const icon = new FakeImage("data:image/png;base64,CC", "Icon", { width: 24 });
+    const ownCursor = new FakeImage("data:image/png;base64,DD", "Piece", { cursor: "grab" });
+    b.images.push(red, blue, inButton, icon, ownCursor);
+    const got: { type: string; data?: { index: number; images: { alt: string }[] } }[] = [];
+    b.ports[0].on("message", (m: (typeof got)[number]) => got.push(m));
+    const click = (target: unknown, over: object = {}) => b.fire("click", Object.assign(new UIEvent(true, 1), { target, defaultPrevented: false }, over));
+    for (const im of [inButton, icon, ownCursor]) click(im);
+    click(blue, { defaultPrevented: true });
+    b.fire("click", Object.assign(new UIEvent(false, 1), { target: blue }));
+    click(blue);
+    await new Promise((r) => setTimeout(r, 50));
+    b.ports[0].close();
+    const asked = got.filter((m) => m.type === "images");
+    expect(asked).toHaveLength(1);
+    expect(asked[0].data?.index).toBe(1);
+    expect(asked[0].data?.images.map((x) => x.alt)).toEqual(["Red", "Blue", "In a button", "Icon", "Piece"]);
   });
 });

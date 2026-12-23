@@ -93,6 +93,29 @@ const BRIDGE = (storage: Record<string, string>, kind: AppKind, nonce: string) =
     const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
     if (a) { e.preventDefault(); const h = a.getAttribute("href"); if (/^https:/.test(h)) ask("action", { kind: "openUrl", args: [h] }); }
   });
+  // A picture in the page opens full screen on a click, with the page's other pictures beside it.
+  // One the page uses for something else (inside a control, with its own cursor, too small to be a
+  // picture, or under data-no-view) stays the page's own.
+  const TAKEN = "a,button,label,summary,select,[onclick],[contenteditable],[tabindex],[draggable=true],[data-no-view],[role=button],[role=option],[role=radio],[role=checkbox],[role=switch],[role=tab],[role=link],[role=menuitem],[role=slider]";
+  const isShot = (im) => /^data:image[/]/i.test(im.currentSrc || im.src) && im.naturalWidth > 0;
+  const opens = (im) => {
+    if (!isShot(im) || im.closest(TAKEN)) return false;
+    const r = im.getBoundingClientRect();
+    return r.width >= 120 && r.height >= 80 && (im.__irisView || getComputedStyle(im).cursor === "auto");
+  };
+  const imageOf = (e) => (e.target && e.target.tagName === "IMG" ? e.target : null);
+  document.addEventListener("mouseover", (e) => {
+    const im = imageOf(e);
+    if (im && !im.__irisView && opens(im)) { im.__irisView = true; im.style.cursor = "zoom-in"; }
+  });
+  addEventListener("click", (e) => {
+    const im = imageOf(e);
+    if (!im || !e.isTrusted || e.defaultPrevented || !opens(im)) return;
+    const shots = [...document.images].filter((x) => isShot(x) && (x === im || !x.closest("[data-no-view]")));
+    const from = Math.max(0, Math.min(shots.indexOf(im) - 30, shots.length - 60));
+    const part = shots.slice(from, from + 60);
+    ask("images", { index: part.indexOf(im), images: part.map((x) => ({ src: x.currentSrc || x.src, alt: x.alt || "" })) });
+  });
 })();
 </script>`;
 

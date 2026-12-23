@@ -3,7 +3,7 @@
 // core/evidence.ts; these only draw them, in the theme's tone colors.
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Chip, Glyph, Shimmer, cn, imageError, num, str, useEnv, useLoadedImages, usePausableInterval, useRovingGroup, useWipeDrag, type ImageState } from "@iris/ui";
+import { Chip, Glyph, OpenImage, OpenImageCorner, Shimmer, cn, imageError, num, str, useEnv, useLoadedImages, usePausableInterval, useRovingGroup, useWipeDrag, type ImageState } from "@iris/ui";
 import { isPendingValue } from "../core/evaluate";
 import {
   type AcceptanceCell,
@@ -387,6 +387,9 @@ export function CompareView({ props }: Pick<ViewProps, "props">) {
   );
 }
 
+/** One side as the full-screen viewer shows it; arrows there flip between the sides in place. */
+const shot = (im: CompareImage) => ({ src: im.src, alt: im.label, caption: im.label });
+
 function Wipe({ a, b, aUrl, bUrl }: { a: CompareImage; b: CompareImage; aUrl: string; bUrl: string }) {
   const size = useNaturalSize(aUrl);
   const [pos, setPos] = useState(50);
@@ -423,6 +426,7 @@ function Wipe({ a, b, aUrl, bUrl }: { a: CompareImage; b: CompareImage; aUrl: st
       >
         <Glyph name="chevrons-left-right" size={15} />
       </div>
+      <OpenImageCorner image={shot(a)} own={[a, b].map(shot)} />
     </div>
   );
 }
@@ -435,7 +439,9 @@ function SideBySide({ images, states }: { images: CompareImage[]; states: ImageS
         return (
           <figure key={k} className="min-w-0">
             {s.status === "ok" ? (
-              <img src={s.url} alt={im.label} className="block w-full rounded-lg bg-muted/40 ring-1 ring-border" />
+              <OpenImage image={shot(im)} own={images.map(shot)} className="w-full">
+                <img src={s.url} alt={im.label} className="block w-full rounded-lg bg-muted/40 ring-1 ring-border" />
+              </OpenImage>
             ) : s.status === "error" ? (
               <Failed state={s} src={im.src} />
             ) : (
@@ -463,6 +469,7 @@ function Blink({ a, b, aUrl, bUrl }: { a: CompareImage; b: CompareImage; aUrl: s
   const shown = showB ? b : a;
   return (
     <div ref={box} className="min-w-0">
+      <div className="relative">
       <button
         type="button"
         onClick={() => {
@@ -477,6 +484,8 @@ function Blink({ a, b, aUrl, bUrl }: { a: CompareImage; b: CompareImage; aUrl: s
         <img src={bUrl} alt={b.label} className={cn("absolute inset-0 size-full object-contain", !showB && "invisible")} />
         <ImageTag label={shown.label} className="left-2" />
       </button>
+      <OpenImageCorner image={shot(shown)} own={[a, b].map(shot)} />
+      </div>
       <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
         <button type="button" onClick={() => setPlaying(!playing)} className="inline-flex items-center gap-1 hover:text-foreground">
           <Glyph name={playing ? "pause" : "play"} size={13} />
@@ -570,11 +579,14 @@ function PixelDiffView({ a, b, aUrl, bUrl, threshold }: { a: CompareImage; b: Co
   }, [aUrl, bUrl, threshold, color]);
   const r = state.status === "ok" ? state.result : null;
   const share = r ? (r.changed / r.total) * 100 : 0;
+  // The painted pixels aren't a file: the viewer takes them from the canvas when it opens.
+  const painted = { src: `diff:${a.src}:${b.src}`, alt: `the changed pixels between ${a.label} and ${b.label}`, caption: `Changed pixels, ${b.label} against ${a.label}`, load: async (): Promise<ImageState> => (canvas.current ? { status: "ok", url: canvas.current.toDataURL() } : { status: "error", error: "the comparison is gone" }) };
   return (
     <div className="min-w-0">
       {state.status === "error" ? <div className="rounded-lg bg-muted px-3 py-6 text-center text-xs text-muted-foreground">Couldn't diff the images: {state.error}</div> : null}
       <div className={cn("relative overflow-hidden rounded-lg bg-muted/40 ring-1 ring-border", state.status === "error" && "hidden")}>
         <canvas ref={canvas} className="block h-auto w-full" role="img" aria-label={r ? `${r.changed} pixels changed between ${a.label} and ${b.label}` : "Comparing pixels"} />
+        {r ? <OpenImageCorner image={painted} own={[painted, shot(a), shot(b)]} /> : null}
         {state.status === "loading" ? <Shimmer className="absolute inset-0" /> : null}
       </div>
       {r ? (

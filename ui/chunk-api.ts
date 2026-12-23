@@ -13,7 +13,7 @@ import { InlineError, renderElementValue, renderNodes, renderValue } from "./ren
 import { findComponent } from "../core/catalog/runtime";
 import { AppFrame } from "./app-frame";
 import { options, same, useBound } from "./views/inputs";
-import { Lightbox } from "./lightbox";
+import { OpenImage, OpenImageCorner } from "./open-image";
 import { runCells } from "../core/compute";
 import { Prose } from "./views/prose";
 import { Chip, Glyph, Shimmer, cn, fmt, inkFor, num, str, useTone } from "./views/kit";
@@ -25,10 +25,11 @@ import { hostBindsKeys, useQuestionHost } from "./question-host";
 
 export type { GlSlot } from "./gl";
 export type { ImageState } from "./files";
+export type { ViewerImage } from "./image-viewer";
 export { chunkEntryUrl, loadChunk, loadStyle, sampleUrl };
 export { Chip, Glyph, InlineError, literalStrings, Prose, Shimmer, cn, fmt, hexColor, imageError, inkFor, num, sequentialRamp, str, themeVar, useEnv, useGlSlot };
 export { renderElementValue, renderNodes, renderValue, runCells };
-export { AppFrame, Lightbox, findComponent, options, same, useBound, useLoadedImage, useLoadedImages, useTone };
+export { AppFrame, OpenImage, OpenImageCorner, findComponent, options, same, useBound, useLoadedImage, useLoadedImages, useTone };
 export { inkOn, toneColor, useWipeDrag };
 export { rovingTarget, useNow, usePausableInterval, useRovingGroup };
 export { hostBindsKeys, useQuestionHost };
@@ -65,7 +66,8 @@ export const CHUNK_API = {
   get renderNodes() { return renderNodes; },
   get findComponent() { return findComponent; },
   get AppFrame() { return AppFrame; },
-  get Lightbox() { return Lightbox; },
+  get OpenImage() { return OpenImage; },
+  get OpenImageCorner() { return OpenImageCorner; },
   get useBound() { return useBound; },
   get options() { return options; },
   get same() { return same; },

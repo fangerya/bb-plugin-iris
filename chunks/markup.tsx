@@ -4,7 +4,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { isPendingValue } from "../core/evaluate";
 import { MAX_MARKS, type Mark, type MarkKind, markFromDrag, moveMark, nextMarkNumber, normalizeMarks } from "../core/markup";
-import { Glyph, Shimmer, cn, inkOn, str, useBound, useEnv, useLoadedImages, useRovingGroup, useTone } from "@iris/ui";
+import { fileLabel } from "../core/media";
+import { Glyph, OpenImageCorner, Shimmer, cn, inkOn, str, useBound, useEnv, useLoadedImages, useRovingGroup, useTone } from "@iris/ui";
 import type { ViewProps } from "../ui/render";
 
 const TOOLS: { kind: MarkKind; label: string; icon: string; hint: string }[] = [
@@ -201,6 +202,7 @@ export function MarkUpView({ props }: ViewProps) {
               </span>
             ))
           : null}
+        {state?.status === "ok" ? <OpenImageCorner image={{ src, alt: str(props.alt) ?? label ?? fileLabel(src) }} /> : null}
       </div>
       {marks.length ? (
         <ol className="mt-2 flex flex-col gap-1.5">

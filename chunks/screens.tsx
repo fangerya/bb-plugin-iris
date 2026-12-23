@@ -1,10 +1,10 @@
 // Screens (chunk "review"): every screen across columns (devices, themes, locales) in one grid,
-// a status chip on each shot and Gallery's lightbox (from the main bundle) on a click.
+// a status chip on each shot and the full-screen viewer (from the main bundle) on a click.
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { isPendingValue } from "../core/evaluate";
 import { type GalleryImage, screenMatrix } from "../core/media";
-import { Chip, Glyph, Lightbox, Shimmer, str, useLoadedImages } from "@iris/ui";
+import { Chip, Glyph, Shimmer, str, useEnv, useLoadedImages } from "@iris/ui";
 import type { ViewProps } from "../ui/render";
 
 function Notice({ icon, children }: { icon: string; children: ReactNode }) {
@@ -32,19 +32,13 @@ export function ScreensView({ props }: ViewProps) {
   const pending = isPendingValue(props.shots);
   const m = useMemo(() => screenMatrix(pending ? [] : props.shots, props.columns), [pending, props.shots, props.columns]);
   const states = useLoadedImages(m.shots.map((s) => s.src));
-  const [open, setOpen] = useState<number | null>(null);
-  const tiles = useRef<(HTMLButtonElement | null)[]>([]);
+  const env = useEnv();
   const images: GalleryImage[] = useMemo(
     () => m.shots.map((s) => ({ src: s.src, caption: [s.screen, s.column, s.caption].filter(Boolean).join(" · "), alt: `${s.screen} on ${s.column}` })),
     [m.shots],
   );
   if (pending) return <Shimmer className="aspect-video w-full" />;
   if (!m.shots.length) return <Notice icon="images">Screens has no shots</Notice>;
-  const close = () => {
-    const k = open;
-    setOpen(null);
-    if (k !== null) tiles.current[k]?.focus();
-  };
   const count = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
   const summary = [count(m.screens.length, "screen"), count(m.columns.length, "column"), m.missing ? `${m.missing} missing` : null].filter(Boolean).join(" · ");
   return (
@@ -68,13 +62,10 @@ export function ScreensView({ props }: ViewProps) {
                   <figure key={c} className="w-[min(44%,11rem)] min-w-[8.5rem] shrink-0 @lg/iris:w-auto @lg/iris:min-w-0">
                     {shot && st ? (
                       <button
-                        ref={(el) => {
-                          tiles.current[k] = el;
-                        }}
                         type="button"
-                        onClick={() => setOpen(k)}
-                        aria-label={`Open ${shot.screen} on ${shot.column}`}
-                        className="group/thumb relative block h-40 w-full overflow-hidden rounded-lg bg-muted ring-1 ring-border transition-shadow hover:ring-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50 @lg/iris:h-48"
+                        onClick={() => env.viewImage(images[k], images)}
+                        aria-label={`Open ${shot.screen} on ${shot.column} full screen`}
+                        className="cursor-zoom-in group/thumb relative block h-40 w-full overflow-hidden rounded-lg bg-muted ring-1 ring-border transition-shadow hover:ring-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50 @lg/iris:h-48"
                       >
                         {st.status === "ok" ? (
                           <img src={st.url} alt={`${shot.screen} on ${shot.column}`} loading="lazy" className="block size-full object-contain p-1.5 transition-transform duration-300 group-hover/thumb:scale-[1.03] motion-reduce:transition-none" />
@@ -100,7 +91,6 @@ export function ScreensView({ props }: ViewProps) {
           </section>
         ))}
       </div>
-      {open !== null ? <Lightbox images={images} states={states} index={open} onIndex={setOpen} onClose={close} /> : null}
     </div>
   );
 }

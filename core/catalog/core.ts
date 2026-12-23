@@ -208,7 +208,7 @@ export const CONTENT = [
   component({
     name: "Image",
     group: "Content",
-    summary: "An image from the workspace, thread storage or an https URL.",
+    summary: "An image from the workspace, thread storage or an https URL. A click opens it full screen, beside the card's other images.",
     props: {
       src: p.str("Path or https URL", { required: true }),
       alt: p.str("What it shows", { required: true }),

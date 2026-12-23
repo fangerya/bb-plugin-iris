@@ -228,50 +228,6 @@ export function experimental_useTimelineViewport() {
   return null;
 }
 
-/** A stand-in for bb's lightbox: the file full size over the page, arrows between files. */
-export function experimental_ImageLightbox(props: { isOpen?: boolean; imageSrc: string | null; mediaType?: "image" | "video"; title: string; imageAlt: string; navigationStatus?: string; hasMultipleImages?: boolean; onClose(): void; onNext?(): void; onPrevious?(): void }) {
-  const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!props.isOpen) return;
-    close.current?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") props.onClose();
-      else if (e.key === "ArrowRight") props.onNext?.();
-      else if (e.key === "ArrowLeft") props.onPrevious?.();
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [props]);
-  if (!props.isOpen) return null;
-  const arrow = (side: "left" | "right", fn?: () => void) =>
-    fn ? (
-      <button type="button" aria-label={side === "left" ? "Previous image" : "Next image"} onClick={(e) => (e.stopPropagation(), fn())} className={`site-lightbox-arrow site-lightbox-${side}`}>
-        <Glyph name={side === "left" ? "chevron-left" : "chevron-right"} size={18} />
-      </button>
-    ) : null;
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={props.title} className="site-lightbox" onClick={props.onClose}>
-      <div className="site-lightbox-bar" onClick={(e) => e.stopPropagation()}>
-        <span className="site-lightbox-title">{props.title}</span>
-        {props.navigationStatus ? <span className="site-lightbox-status">{props.navigationStatus}</span> : null}
-        <button ref={close} type="button" aria-label="Close" onClick={props.onClose} className="site-lightbox-close">
-          <Glyph name="x" size={17} />
-        </button>
-      </div>
-      <div className="site-lightbox-stage">
-        {!props.imageSrc ? null : props.mediaType === "video" ? <video src={props.imageSrc} controls autoPlay muted playsInline onClick={(e) => e.stopPropagation()} /> : <img src={props.imageSrc} alt={props.imageAlt} onClick={(e) => e.stopPropagation()} />}
-        {props.hasMultipleImages ? (
-          <>
-            {arrow("left", props.onPrevious)}
-            {arrow("right", props.onNext)}
-          </>
-        ) : null}
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 export function experimental_useAppPanel() {
   return { openTab: () => toast("In bb, this opens the card in a side panel.") } as never;
 }

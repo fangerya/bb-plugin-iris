@@ -5,7 +5,7 @@
 // core/design.ts.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Chip, Glyph, Shimmer, cn, num, str, useEnv, useLoadedImage, useRovingGroup, useTone } from "@iris/ui";
+import { Chip, Glyph, OpenImage, OpenImageCorner, Shimmer, cn, num, str, useEnv, useLoadedImage, useRovingGroup, useTone } from "@iris/ui";
 import { isPendingValue } from "../core/evaluate";
 import {
   type Background,
@@ -27,7 +27,7 @@ import {
   screenAspect,
   toHex,
 } from "../core/design";
-import { type Callout, normalizeCallouts } from "../core/media";
+import { type Callout, fileLabel, normalizeCallouts } from "../core/media";
 import type { ViewProps } from "../ui/render";
 import { ImageProblem, NumberPin, useWidth } from "./media";
 
@@ -55,7 +55,9 @@ export function DeviceFrameView({ props }: ViewProps) {
   const screen = (
     <div className="relative w-full overflow-hidden bg-muted" style={{ aspectRatio: String(aspect), borderRadius: "inherit" }}>
       {image.status === "ok" ? (
-        <img src={image.url} alt={str(props.alt) ?? ""} className={cn("absolute inset-0 h-full w-full", fit === "cover" ? "object-cover object-top" : "object-contain")} />
+        <OpenImage image={{ src, alt: str(props.alt) ?? str(props.caption) ?? fileLabel(src), caption: str(props.caption) }} className="absolute inset-0 size-full rounded-none">
+          <img src={image.url} alt={str(props.alt) ?? ""} className={cn("absolute inset-0 h-full w-full", fit === "cover" ? "object-cover object-top" : "object-contain")} />
+        </OpenImage>
       ) : image.status === "loading" ? (
         <Shimmer className="absolute inset-0 rounded-none" />
       ) : (
@@ -419,6 +421,7 @@ export function AnnotateView({ props }: ViewProps) {
       {image.status === "ok" ? (
         <div className="relative w-fit max-w-full" style={width ? { maxWidth: `min(100%, ${width}px)` } : undefined}>
           <img src={image.url} alt={str(props.alt) ?? ""} className="block max-h-[640px] w-auto max-w-full rounded-lg ring-1 ring-border" />
+          <OpenImageCorner image={{ src, alt: str(props.alt) ?? str(props.caption) ?? fileLabel(src), caption: str(props.caption) }} />
           {notes.map((c) => (
             <CalloutMark key={c.n} callout={c} active={active} onActive={setActive} fallback={palette.accent} />
           ))}

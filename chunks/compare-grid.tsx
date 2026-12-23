@@ -9,7 +9,7 @@
 // folder_files), so nothing is base64-encoded on the way.
 
 import { useRpc } from "@get-bb/plugin-sdk/app";
-import { Chip, Glyph, InlineError, Shimmer, cn, literalStrings, num, str, useEnv, useRovingGroup } from "@iris/ui";
+import { Chip, Glyph, InlineError, OpenImage, Shimmer, cn, literalStrings, num, str, useEnv, useRovingGroup } from "@iris/ui";
 import { CompareView } from "./evidence";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -636,7 +636,9 @@ function Detail({
       {missing ? (
         result?.url ? (
           <figure className="min-w-0">
-            <img src={result.url} alt={pair.label} className="block max-h-[560px] w-full rounded-lg bg-muted/40 object-contain ring-1 ring-border" />
+            <OpenImage image={{ src: (pair.ref ?? pair.cand)?.path ?? result.url, url: result.url, alt: pair.label, caption: `${pair.label} · ${item.pair.ref ? "Reference" : "Candidate"}` }} className="w-full">
+              <img src={result.url} alt={pair.label} className="block max-h-[560px] w-full rounded-lg bg-muted/40 object-contain ring-1 ring-border" />
+            </OpenImage>
             <figcaption className="mt-1.5 text-xs text-muted-foreground">{item.pair.ref ? "Reference only: the candidate is missing" : "Candidate only: there is no reference"}</figcaption>
           </figure>
         ) : result?.error ? (

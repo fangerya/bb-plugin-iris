@@ -3,7 +3,7 @@
 // sizes, images and font bytes stream from the folder's bb preview URL.
 
 import { useRpc } from "@get-bb/plugin-sdk/app";
-import { Chip, Glyph, InlineError, Shimmer, cn, num, str, useEnv } from "@iris/ui";
+import { Chip, Glyph, InlineError, OpenImage, Shimmer, cn, num, str, useEnv } from "@iris/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isPendingValue } from "../core/evaluate";
 import {
@@ -430,6 +430,7 @@ export function AssetGalleryView({ props }: ViewProps) {
   // Theme surfaces only: muted, the card itself, and the foreground for checking transparent edges.
   const bgStyle = (mode: typeof bg) => ({ background: mode === "card" ? "var(--card, var(--background))" : mode === "inverse" ? "var(--foreground)" : "var(--muted)" });
   const urlOf = (a: Asset) => a.url || fallback.get(a.path) || "";
+  const shot = (a: Asset) => ({ src: joinPath(display, a.path), url: urlOf(a), alt: a.name, caption: a.path });
   const meta = (a: Asset) => {
     const d = dims.get(a.path);
     const s = sized(a);
@@ -471,7 +472,11 @@ export function AssetGalleryView({ props }: ViewProps) {
       {pick ? (
         <div className="flex min-w-0 flex-col gap-3 rounded-xl p-3 ring-1 ring-border @lg/iris:flex-row">
           <div className="grid aspect-square w-full shrink-0 place-items-center overflow-hidden rounded-lg @lg/iris:w-56" style={bgStyle(bg)}>
-            {urlOf(pick) ? <img src={urlOf(pick)} alt={pick.name} className="max-h-full max-w-full object-contain p-3" /> : null}
+            {urlOf(pick) ? (
+              <OpenImage image={shot(pick)} own={groups.flatMap((g) => g.items).filter(urlOf).map(shot)} className="grid size-full place-items-center">
+                <img src={urlOf(pick)} alt={pick.name} className="max-h-full max-w-full object-contain p-3" />
+              </OpenImage>
+            ) : null}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex min-w-0 items-start gap-2">

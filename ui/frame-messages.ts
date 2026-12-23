@@ -19,6 +19,27 @@ export function pageAction(data: unknown): { kind: "insert" | "copy" | "openUrl"
   return { kind, text };
 }
 
+/** Most images one page hands the full-screen viewer, and most characters of them together. */
+const MAX_PAGE_IMAGES = 60;
+const MAX_PAGE_IMAGE_CHARS = 48_000_000;
+
+/** The images of a page, checked: only pictures the page itself holds (data URLs), never an address to load. */
+export function pageImages(data: unknown): { index: number; images: { src: string; alt: string }[] } | null {
+  if (!data || typeof data !== "object") return null;
+  const { index, images } = data as { index?: unknown; images?: unknown };
+  if (!Array.isArray(images) || !images.length || images.length > MAX_PAGE_IMAGES) return null;
+  if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= images.length) return null;
+  const out: { src: string; alt: string }[] = [];
+  let size = 0;
+  for (const im of images as unknown[]) {
+    const { src, alt } = (im ?? {}) as { src?: unknown; alt?: unknown };
+    if (typeof src !== "string" || !/^data:image\//i.test(src)) return null;
+    if ((size += src.length) > MAX_PAGE_IMAGE_CHARS) return null;
+    out.push({ src, alt: typeof alt === "string" ? alt.slice(0, 300) : "" });
+  }
+  return { index, images: out };
+}
+
 /** A page's localStorage snapshot, checked: a plain object of strings within the size limits. */
 export function pageStorage(data: unknown): Record<string, string> | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;

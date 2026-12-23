@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageAction, pageStorage } from "../ui/frame-messages";
+import { pageAction, pageImages, pageStorage } from "../ui/frame-messages";
 
 describe("page action messages", () => {
   it("passes one string argument for insert, copy and openUrl", () => {
@@ -30,5 +30,19 @@ describe("page storage messages", () => {
     for (const bad of [null, "x", [], ["a"], { a: 1 }, { a: { b: "c" } }, cyclic]) expect(pageStorage(bad)).toBeNull();
     expect(pageStorage({ big: "x".repeat(200_000) })).toBeNull();
     expect(pageStorage(Object.fromEntries(Array.from({ length: 1001 }, (_, k) => [`k${k}`, ""])))).toBeNull();
+  });
+});
+
+describe("page image messages", () => {
+  const png = "data:image/png;base64,AAAA";
+  it("passes the page's own pictures and which one was clicked", () => {
+    expect(pageImages({ index: 1, images: [{ src: png, alt: "One" }, { src: png }] })).toEqual({ index: 1, images: [{ src: png, alt: "One" }, { src: png, alt: "" }] });
+  });
+
+  it("drops addresses to load, other shapes and oversized lists", () => {
+    const over = Array.from({ length: 61 }, () => ({ src: png }));
+    for (const bad of [null, {}, { index: 0, images: [] }, { index: 1, images: [{ src: png }] }, { index: 0.5, images: [{ src: png }] }, { index: 0, images: [{ src: "https://e.com/x.png" }] }, { index: 0, images: [{ src: "data:text/html,x" }] }, { index: 0, images: [null] }, { index: 0, images: over }]) {
+      expect(pageImages(bad), JSON.stringify(bad)?.slice(0, 80)).toBeNull();
+    }
   });
 });

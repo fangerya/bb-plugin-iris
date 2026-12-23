@@ -1,17 +1,18 @@
-// Media views: Gallery (a grid with a lightbox), Hotspots (pins on an image),
+// Media views: Gallery (a grid whose images open full screen), Hotspots (pins on an image),
 // Map (OpenStreetMap tiles with a list of places) and PhotoSearch (a credited
 // Commons photo). Tiles, places and photos come only through Iris's server
 // (chunks/web.ts); the judgments live in core/media.ts.
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
-import { Glyph, Lightbox, Shimmer, cn, imageError, inkFor, num, str, useEnv, useLoadedImage, useLoadedImages, useTone, type ImageState } from "@iris/ui";
+import { Glyph, OpenImage, OpenImageCorner, Shimmer, cn, imageError, inkFor, num, str, useEnv, useLoadedImage, useLoadedImages, useTone, type ImageState } from "@iris/ui";
 import { isPendingValue } from "../core/evaluate";
 import {
   type Hotspot,
   type MapView as View,
   type Place,
   distanceKm,
+  fileLabel,
   fitView,
   formatDistance,
   normalizeGallery,
@@ -98,17 +99,11 @@ export function GalleryView({ props }: ViewProps) {
   const pending = isPendingValue(props.images);
   const images = useMemo(() => (pending ? [] : normalizeGallery(props.images)), [pending, props.images]);
   const states = useLoadedImages(images.map((i) => i.src));
-  const [open, setOpen] = useState<number | null>(null);
-  const thumbs = useRef<(HTMLButtonElement | null)[]>([]);
+  const env = useEnv();
   const columns = num(props.columns);
   const aspect = str(props.aspect) ?? "landscape";
   if (pending) return <Shimmer className="aspect-video w-full" />;
   if (!images.length) return <Notice icon="images">Gallery has no images</Notice>;
-  const close = () => {
-    const k = open;
-    setOpen(null);
-    if (k !== null) thumbs.current[k]?.focus();
-  };
   return (
     <div className="min-w-0">
       {str(props.title) ? <div className="mb-2 text-xs text-muted-foreground">{str(props.title)}</div> : null}
@@ -121,13 +116,10 @@ export function GalleryView({ props }: ViewProps) {
           return (
             <figure key={k} className="min-w-0">
               <button
-                ref={(el) => {
-                  thumbs.current[k] = el;
-                }}
                 type="button"
-                onClick={() => setOpen(k)}
-                aria-label={`Open ${im.alt}`}
-                className={cn("group/thumb relative block w-full overflow-hidden rounded-lg bg-muted ring-1 ring-border transition-shadow hover:ring-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50", ASPECT[aspect])}
+                onClick={() => env.viewImage(im, images)}
+                aria-label={`Open ${im.alt} full screen`}
+                className={cn("cursor-zoom-in group/thumb relative block w-full overflow-hidden rounded-lg bg-muted ring-1 ring-border transition-shadow hover:ring-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50", ASPECT[aspect])}
               >
                 {s.status === "ok" ? (
                   <img src={s.url} alt={im.alt} loading="lazy" onLoad={aspect === "natural" ? undefined : fitTile(aspect)} className={cn("block w-full transition-transform duration-300 group-hover/thumb:scale-[1.03] motion-reduce:transition-none", aspect === "natural" ? "h-auto" : "h-full object-contain")} />
@@ -142,7 +134,6 @@ export function GalleryView({ props }: ViewProps) {
           );
         })}
       </div>
-      {open !== null ? <Lightbox images={images} states={states} index={open} onIndex={setOpen} onClose={close} /> : null}
     </div>
   );
 }
@@ -168,6 +159,7 @@ export function HotspotsView({ props }: ViewProps) {
           }}
         >
           <img src={image.url} alt={str(props.alt) ?? ""} className="block max-h-[560px] w-auto max-w-full rounded-lg ring-1 ring-border" onClick={() => setSelected(null)} />
+          <OpenImageCorner image={{ src, alt: str(props.alt) ?? str(props.caption) ?? fileLabel(src), caption: str(props.caption) }} />
           {spots.map((s) => (
             <SpotPin key={s.n} spot={s} selected={selected === s.n} onSelect={() => setSelected(selected === s.n ? null : s.n)} color={palette.accent} describedBy={`${baseId}-${s.n}`} />
           ))}
@@ -536,13 +528,15 @@ export function PhotoSearchView({ props }: ViewProps) {
   const photo = state.photo;
   return (
     <figure className="min-w-0" style={{ maxWidth }}>
-      <img
-        src={photo.dataUrl}
-        alt={str(props.caption) ?? photo.title}
-        className={cn("block w-full rounded-lg bg-muted ring-1 ring-border", aspect === "landscape" ? "aspect-[3/2] object-cover" : aspect === "square" ? "aspect-square object-cover" : "h-auto")}
-        width={photo.width || undefined}
-        height={photo.height || undefined}
-      />
+      <OpenImage image={{ src: photo.page, url: photo.dataUrl, alt: str(props.caption) ?? photo.title, caption: str(props.caption) ?? photo.title }} className="w-full">
+        <img
+          src={photo.dataUrl}
+          alt={str(props.caption) ?? photo.title}
+          className={cn("block w-full rounded-lg bg-muted ring-1 ring-border", aspect === "landscape" ? "aspect-[3/2] object-cover" : aspect === "square" ? "aspect-square object-cover" : "h-auto")}
+          width={photo.width || undefined}
+          height={photo.height || undefined}
+        />
+      </OpenImage>
       <figcaption className="mt-1.5 min-w-0 text-xs text-muted-foreground">
         <span className="block text-foreground/90">{str(props.caption) ?? photo.title}</span>
         {/* Credits sit apart by space, so a wrapped line never starts or ends on a separator. */}

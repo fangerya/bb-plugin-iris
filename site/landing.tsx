@@ -295,7 +295,11 @@ export function Landing({ theme, setTheme }: { theme: ThemeName; setTheme: (t: T
               <b>Answer in a picker.</b> When an agent needs your call, it opens a picker that waits for you: its recommendations to choose from, each with its evidence and risk, a ranked checklist, design variants in a live preview, a color with its contrast, marks on a screenshot, comments on a spec, or a list to put in order.
             </li>
             <li>
-              <Glyph name="image" size={18} />
+              <Glyph name="maximize" size={18} />
+              <b>Open any image full screen.</b> A click on a picture in a card or a picker fills the window, with arrows, swipes and thumbnails through the rest of the card, then the whole thread. Zoom in, and pick a design while you look at it.
+            </li>
+            <li>
+              <Glyph name="clipboard-copy" size={18} />
               <b>Copy it as an image, or open it in the browser.</b> One click puts a card on the clipboard as a PNG in your theme, ready to paste anywhere. Any card also opens in this playground; its source travels in the link and never reaches a server.
             </li>
             <li>

@@ -50,7 +50,7 @@ export const MEDIA = [
   component({
     name: "Gallery",
     group: "Media",
-    summary: "Images in a grid; a click opens a lightbox with arrows, Esc to close and the caption. For screenshots from a run, mood boards, results side by side.",
+    summary: "Images in a grid; a click opens one full screen with arrows, zoom and the caption. For screenshots from a run, mood boards, results side by side.",
     props: {
       images: p.list(
         "Each a workspace or thread storage path, an https URL or a data: image; or {src, caption?, alt?}. At most 60",
@@ -74,7 +74,7 @@ export const MEDIA = [
     name: "Screens",
     group: "Media",
     summary:
-      "Screenshots as a matrix: one row per screen, one column per device, theme or locale, each tile with its label and an optional status; a click opens a lightbox. A screen missing a column shows as Missing. For proving a UI on every platform and theme.",
+      "Screenshots as a matrix: one row per screen, one column per device, theme or locale, each tile with its label and an optional status; a click opens it full screen. A screen missing a column shows as Missing. For proving a UI on every platform and theme.",
     props: {
       shots: p.list(
         "Each {screen, column, src, caption?, status?}; src is a workspace or thread storage path, an https URL or a data: image; status passed|failed|changed or any word. At most 120",

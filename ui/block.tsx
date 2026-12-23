@@ -10,7 +10,7 @@ import { experimental_copyToClipboard, experimental_saveFile, experimental_useAp
 import { toast } from "sonner";
 import type { ElementNode } from "../core/ast";
 import { findComponent } from "../core/catalog/runtime";
-import { IrisError } from "../core/evaluate";
+import { IrisError, toText } from "../core/evaluate";
 import { CardRuntime, compile, type LoadAnswer, type LoadResult, type Program } from "../core/program";
 import { MAX_LINK_SOURCE, PLAYGROUND_URL, playLink } from "../shared/playground";
 import type { RpcContract } from "../shared/rpc";
@@ -21,6 +21,8 @@ import { pinFromCard, unpin, usePins } from "./pin-store";
 import { loadChunk } from "./chunks";
 import { CardMenu, type MenuItem } from "./card-menu";
 import type { PinsContract } from "../shared/pins-rpc";
+import { collectCardImages } from "../core/card-images";
+import { useImageViewer, useWritten } from "./image-viewer";
 import { InlineError, renderNodes } from "./render";
 import { Glyph, cn } from "./views/kit";
 import { BlockContext } from "./views/layout";
@@ -261,11 +263,24 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
   }, [live, streaming, runtime]);
 
   const actions = useActions({ runtime, threadId, submit: props.submit });
+  // A click on any image opens it full screen among all of the card's images, those of variants
+  // that aren't picked and tabs that aren't open included.
+  const written = useWritten(threadId, source);
+  const { open: viewImage, viewer, drawn } = useImageViewer({
+    threadId: mode === "gallery" ? null : threadId,
+    here: mode === "picker" ? "This picker" : "This card",
+    el: () => frame.current,
+    images: () => written(collectCardImages(runtime)),
+    isPicked: (c) => toText(runtime.getState(c.bind)) === toText(c.value),
+    onPick: (c) => runtime.setState(c.bind, c.value),
+  });
+  const openImage = useCallback((im: Parameters<typeof viewImage>[0], own?: Parameters<typeof viewImage>[1]) => viewImage(written([im])[0], own && written(own)), [viewImage, written]);
+  const drawnImage = useCallback((d: Parameters<typeof drawn>[0]) => drawn({ el: d.el, image: () => written([d.image()])[0] }), [drawn, written]);
   const env = useMemo<IrisEnv>(
-    () => ({ runtime, palette, mode, threadId, source, streaming, submit: props.submit, ...actions }),
+    () => ({ runtime, palette, mode, threadId, source, streaming, submit: props.submit, viewImage: openImage, drawnImage, ...actions }),
     // runtime.version keeps consumers fresh after state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [runtime, palette, mode, threadId, source, streaming, props.submit, actions, version],
+    [runtime, palette, mode, threadId, source, streaming, props.submit, actions, openImage, drawnImage, version],
   );
 
   // Drag surfaces (dividers, maps, drawing, boards) mark themselves data-iris-drag. Their touches
@@ -322,6 +337,7 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
         {!streaming && program.error ? <InlineError error={new IrisError(program.error.message, program.error.start, program.error.end)} context="Syntax" /> : null}
         {!streaming && !program.error && program.incomplete ? <InlineError error={new IrisError("The block ended before every tag was closed")} /> : null}
       </div>
+      {viewer}
     </EnvContext.Provider>
   );
 });

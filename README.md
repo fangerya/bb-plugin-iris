@@ -159,6 +159,9 @@ A broken part shows a readable error with an **Ask to fix** button while the res
 ### Tables that read right at every width
 A table too wide for its space stacks into one block per row, headed by the row's number and name with its status as a chip and its longest text under it. On a wide desktop chat it grows past the text column first, the way bb's own wide tables do. Values, subtitles and chart labels wrap instead of ending in an ellipsis. A Table that plainly holds checks and results, or numbers before and after, draws as Acceptance or Delta, and a Gallery of device screenshots as Screens (`fit={false}` keeps them as they are). Status cards open with a one-line count and list what is blocked or waiting first (`order="given"` keeps your order).
 
+### Every image opens full screen
+Click any image in a card or a waiting picker and it fills the window, with every other image of that card a key, a swipe or a thumbnail away: the pictures of the variants you haven't picked and the tabs you haven't opened too. Switch from "This card" to "Thread" to browse every image Iris shows on the page for that thread. A click or `Z` zooms around the pointer, a drag moves the zoomed image, and Escape closes the viewer, never the picker behind it. An image inside a `<Variant>` carries a Pick button, so you can choose the direction you're looking at. Where the picture's own surface does something else (Compare, Hotspots, Annotate, MarkUp), a button in its corner opens it. In `iris-app` and `iris-react` pages, a click on a picture that isn't part of a control does the same with the page's own pictures (its `data:` images; `data-no-view` on an element keeps the ones inside it to the page).
+
 ### Every component, by family
 
 Open a family to see each card as it renders in bb. Every picture links to its live page in the [playground](https://vburojevic.github.io/bb-plugin-iris/), with its code and every prop.
@@ -610,10 +613,10 @@ An agent can keep a card in a file and show it inline: it writes the markup to `
 
 ### Screenshots a reply links, shown above it
 
-Agents link their proof as files: `shots/home.png`, `[after](out/settings-after.webp)`, `$BB_THREAD_STORAGE/run.mp4`. When an agent reply links images or videos (png, jpg, jpeg, webp, gif, mp4, mov; workspace paths, absolute paths or thread storage), Iris draws a row of thumbnails above the reply, in every thread, including worker threads that never learned Iris. A click opens bb's own lightbox with arrows between the files. Two files that pair up, `x-before.png` and `x-after.png` or `before/x.png` and `after/x.png`, share one tile that opens them side by side in Compare.
+Agents link their proof as files: `shots/home.png`, `[after](out/settings-after.webp)`, `$BB_THREAD_STORAGE/run.mp4`. When an agent reply links images or videos (png, jpg, jpeg, webp, gif, mp4, mov; workspace paths, absolute paths or thread storage), Iris draws a row of thumbnails above the reply, in every thread, including worker threads that never learned Iris. A click opens them [full screen](#every-image-opens-full-screen), with arrows between the files. Two files that pair up, `x-before.png` and `x-after.png` or `before/x.png` and `after/x.png`, share one tile that opens them side by side in Compare.
 
 - Nothing is drawn for a reply that links no such file, or whose own Iris card already shows them. Markdown image embeds (`![alt](x.png)`) stay with bb, which draws them itself.
-- At most a dozen thumbnails, then a "+N" tile that opens the rest in the lightbox. A file that is missing or can't be read leaves no tile.
+- At most a dozen thumbnails, then a "+N" tile that opens the rest full screen. A file that is missing or can't be read leaves no tile.
 - Nothing is read for replies that aren't on screen. Each reply's text is read once, by its message id, and remembered; videos stream with byte ranges instead of loading whole.
 - Files load from the same places as every card: the thread's workspace, its thread storage and the thread storage of threads in the same project.
 - The `mediaStrip` setting turns it off.

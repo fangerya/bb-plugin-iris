@@ -20,7 +20,8 @@ import { Glyph } from "./views/kit";
 import { titleOf } from "./block";
 import { type AppKind, buildHtmlDoc, buildReactDoc } from "./app-doc";
 import { ClickGate, type Gate } from "./click-gate";
-import { pageAction, pageStorage } from "./frame-messages";
+import { pageAction, pageImages, pageStorage } from "./frame-messages";
+import { type ViewerImage, useImageViewer } from "./image-viewer";
 
 export type { AppKind };
 
@@ -150,7 +151,9 @@ export function AppFrame({ source, streaming, threadId, stateKey, submit, kind =
   };
   const runtime = sharedRuntime();
   const actions = useActions({ runtime, threadId, submit });
-  const env = useMemo<IrisEnv>(() => ({ runtime, palette, mode: "fence", threadId, source, streaming, submit, ...actions }), [runtime, palette, threadId, source, streaming, submit, actions]);
+  // A page's pictures come from the page, so they stay among themselves, out of the thread's collection.
+  const { open: viewImage, viewer, drawn: drawnImage } = useImageViewer({ threadId: null, here: "This page", el: () => host.current, images: () => [] });
+  const env = useMemo<IrisEnv>(() => ({ runtime, palette, mode: "fence", threadId, source, streaming, submit, viewImage, drawnImage, ...actions }), [runtime, palette, threadId, source, streaming, submit, viewImage, drawnImage, actions]);
 
   useEffect(() => {
     if (!stateKey || storage) return;
@@ -317,6 +320,13 @@ export function AppFrame({ source, streaming, threadId, stateKey, submit, kind =
           run: type === "submit" ? () => submit?.(answer) : () => actions.perform([{ $iris: "action", kind: "send", args: [text] }]),
           at: performance.now(),
         });
+      } else if (type === "images") {
+        const shots = pageImages(data);
+        if (!shots) return;
+        // Refused quietly: the page's own handler may have used this click already.
+        if (gate(frame.current) !== "ok") return;
+        const list = shots.images.map((im, k): ViewerImage => ({ src: `page:${k}`, url: im.src, alt: im.alt || `Image ${k + 1}`, caption: im.alt || undefined }));
+        viewImage(list[shots.index], list);
       } else if (type === "action") {
         // A page can't copy, insert or open anything on its own, only in answer to a click.
         const a = pageAction(data);
@@ -336,7 +346,7 @@ export function AppFrame({ source, streaming, threadId, stateKey, submit, kind =
       removeEventListener("message", onMessage);
       clearTimeout(saveTimer);
     };
-  }, [actions, rpc, stateKey, submit, kind]);
+  }, [actions, rpc, stateKey, submit, kind, viewImage]);
 
   const title = titleOf(source);
   const placeholder = (
@@ -399,6 +409,7 @@ export function AppFrame({ source, streaming, threadId, stateKey, submit, kind =
           <AppError key={k} problem={p} kind={kind} fix={!streaming && threadId !== null && !submit ? (text) => actions.perform([{ $iris: "action", kind: "insert", args: [text] }]) : null} />
         ))}
       </div>
+      {viewer}
     </EnvContext.Provider>
   );
 }

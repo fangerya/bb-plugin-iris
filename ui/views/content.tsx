@@ -8,6 +8,8 @@ import { toneColor } from "../palette";
 import type { ViewProps } from "../render";
 import { renderElementValue, renderValue } from "../render";
 import { useLoadedImage, imageError } from "../files";
+import { OpenImage } from "../open-image";
+import { fileLabel } from "../../core/media";
 import { Prose } from "./prose";
 import { Chip, Glyph, Label, Shimmer, cn, fmt, num, str, useTone } from "./kit";
 import { SparkPath } from "./spark";
@@ -229,12 +231,9 @@ export function ImageView({ props }: ViewProps) {
       ) : image.status === "error" ? (
         <div className="rounded-lg bg-muted px-3 py-6 text-center text-xs text-muted-foreground">{imageError(src, image.error)}</div>
       ) : (
-        <img
-          src={image.url}
-          alt={str(props.alt) ?? ""}
-          className={cn("block max-h-[520px] w-auto max-w-full rounded-lg ring-1 ring-border", props.fit === "cover" && "w-full object-cover")}
-          style={width ? { maxWidth: width } : undefined}
-        />
+        <OpenImage image={{ src, alt: str(props.alt) ?? str(props.caption) ?? fileLabel(src), caption: str(props.caption) }} className={props.fit === "cover" ? "w-full" : "w-fit"}>
+          <img src={image.url} alt={str(props.alt) ?? ""} className={cn("block max-h-[520px] w-auto max-w-full rounded-lg ring-1 ring-border", props.fit === "cover" && "w-full object-cover")} style={width ? { maxWidth: width } : undefined} />
+        </OpenImage>
       )}
       {str(props.caption) ? <figcaption className="mt-1.5 text-xs text-muted-foreground">{str(props.caption)}</figcaption> : null}
     </figure>

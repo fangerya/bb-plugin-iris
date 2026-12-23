@@ -3,7 +3,7 @@
 // nodes, and the page screenshot with each failing node boxed and numbered
 // (hovering a node lights its box and back). Reading lives in core/a11y.ts.
 
-import { Chip, Glyph, InlineError, Shimmer, cn, num, sampleUrl, str, useEnv, useRovingGroup } from "@iris/ui";
+import { Chip, Glyph, InlineError, OpenImageCorner, Shimmer, cn, num, sampleUrl, str, useEnv, useRovingGroup } from "@iris/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Audit, type AuditNode, type AuditRule, type Impact, IMPACTS, groupRules, readAudit } from "../core/a11y";
 import { isPendingValue } from "../core/evaluate";
@@ -358,7 +358,8 @@ function Screenshot({
   if (!url || !size) return <Shimmer className="aspect-[4/3] w-full" />;
   const area = size.w * size.h;
   return (
-    <figure className="min-w-0">
+    <figure className="relative min-w-0">
+      <OpenImageCorner image={{ src: src ?? "audit", url, alt: "The audited page" }} />
       <div className="relative max-h-[560px] overflow-y-auto rounded-lg shadow-[0_0_0_1px_var(--border)]">
         <div className="relative">
           <img src={url} alt="The audited page" className="block h-auto w-full" draggable={false} />

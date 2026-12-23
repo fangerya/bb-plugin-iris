@@ -9,6 +9,7 @@ import { IrisError } from "../core/evaluate";
 import { LruMap } from "../core/lru";
 import type { CardRuntime } from "../core/program";
 import type { RpcContract } from "../shared/rpc";
+import type { DrawnImage, ViewerImage } from "./image-viewer";
 import type { Palette } from "./palette";
 
 export type IrisMode = "fence" | "picker" | "gallery" | "panel";
@@ -27,6 +28,13 @@ export interface IrisEnv {
   perform(actions: ActionValue[]): void;
   /** Only in a waiting picker: answers the agent. */
   submit?: (value: unknown) => void;
+  /**
+   * Opens an image full screen, among every image of its card (and, from there, of the thread).
+   * `own` is the component's own list, for images the card's source doesn't spell out.
+   */
+  viewImage(image: ViewerImage, own?: readonly ViewerImage[]): void;
+  /** Tells the card an image is drawn, so the others open beside it; returns the way to take it back. */
+  drawnImage(entry: DrawnImage): () => void;
   /** Reports an error to the person, with a way to hand it to the agent. */
   report(error: unknown, where?: string): void;
 }

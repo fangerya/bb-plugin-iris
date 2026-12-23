@@ -11,6 +11,7 @@ The agent writes a short `iris` code block in its reply, and bb draws it as a ca
 - Sliders, toggles and pickers recompute the card in place.
 - Pin up to five live cards beside the conversation, each showing how old it is. The agent's status card keeps itself current: the thread's state, what waits on you, the threads it started, context and cost, plus the agent's steps and ETA, marked when they go stale. A "2 pinned" chip above the composer opens them, and bb's home page shows every thread's pins. A pin can alert you when its condition turns true (a toast and the thread marked unread; bb offers plugins no phone push).
 - Copy any card as an image: a PNG in your theme, ready to paste.
+- Click any image in a card or a picker to open it full screen, zoom in, and browse the rest of the card's images or the whole thread's. In a picker you can choose the design you are looking at.
 - Screenshots and clips that any agent links in a reply show as thumbnails above it, even in threads that never learned Iris. A click opens them full size, and before and after pairs open side by side. The `mediaStrip` setting turns it off.
 - Open a CSV, TSV, JSON Lines, HAR, CPU profile, lcov.info, JSON or `.iris` file with Iris from a file tab's Open with menu, and it draws as a data grid, network waterfall, flame graph, coverage report, JSON tree or card. bb's own preview stays the default.
 - The agent can read back what you set in its cards, so a slider or a pick doesn't need asking twice.

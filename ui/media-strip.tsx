@@ -1,18 +1,17 @@
 // The media strip: thumbnails above an agent reply for the screenshots and clips it links, so a
 // reply that only links its proof still shows it. bb's message metadata slot gives the message's
 // ids; Iris's server reads the text once (server/strip.ts) and answers with stream URLs. A click
-// opens bb's own lightbox with arrows between the files; a before and after pair opens side by
-// side in Compare. Nothing is read for a reply that isn't on screen.
+// opens the full-screen viewer, with arrows between the files; a before and after pair opens side
+// by side in Compare. Nothing is read for a reply that isn't on screen.
 import * as sdk from "@get-bb/plugin-sdk/app";
 import { useRpc, useSettings, type ExperimentalMessageMetadataProps } from "@get-bb/plugin-sdk/app";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { baseName, compareSource, mediaTiles, stripLayout, type MediaTile } from "../core/media-links";
-import { wrapIndex } from "../core/media";
 import { usePortalScopeProps } from "../lib/portal-scope";
 import type { MessageMediaResult, RpcContract, StripItem } from "../shared/rpc";
 import { IrisBlock } from "./block";
-import { Lightbox } from "./lightbox";
+import { type ViewerImage, useImageViewer } from "./image-viewer";
 import { Glyph, cn } from "./views/kit";
 
 type Rpc = Pick<ReturnType<typeof useRpc<RpcContract>>, "call">;
@@ -64,7 +63,7 @@ export function readMessageMedia(rpc: Rpc, threadId: string, messageId: string, 
   return entry.read;
 }
 
-// bb versions without these fall back: every reply counts as on screen, and Iris's own lightbox opens.
+// A bb without it: every reply counts as on screen.
 const useViewport: () => { visibleMessageIds: readonly string[] } | null = typeof sdk.experimental_useTimelineViewport === "function" ? sdk.experimental_useTimelineViewport : () => null;
 
 /** The slot: the reply's strip, or nothing. */
@@ -142,7 +141,31 @@ function useItemUrl(item: StripItem, threadId: string | null, onFail?: (path: st
     };
   }, [item.url, item.path, threadId, rpc]);
   const url = item.url ?? own;
-  return url && !/^(data:|blob:|https?:)/.test(url) ? new URL(url, import.meta.url).href : url;
+  return url ? absolute(url) : url;
+}
+
+/** bb's stream paths are relative to its page, not to this module's. */
+const absolute = (url: string) => (/^(data:|blob:|https?:)/.test(url) ? url : new URL(url, import.meta.url).href);
+
+/** A linked file as the full-screen viewer takes it. */
+function viewerItem(item: StripItem, threadId: string | null, rpc: Rpc): ViewerImage {
+  const name = baseName(item.path);
+  return {
+    src: item.path,
+    alt: name,
+    caption: name,
+    kind: item.kind,
+    threadId,
+    ...(item.url
+      ? { url: absolute(item.url) }
+      : {
+          load: async () => {
+            if (!threadId) return { status: "error", error: "files load only inside a thread" };
+            const r = await rpc.call("file_url", { threadId, path: item.path });
+            return r.ok ? { status: "ok", url: absolute(r.url) } : { status: "error", error: r.error };
+          },
+        }),
+  };
 }
 
 export function MediaStrip({ items, threadId }: { items: readonly StripItem[]; threadId: string | null }) {
@@ -150,28 +173,32 @@ export function MediaStrip({ items, threadId }: { items: readonly StripItem[]; t
   const live = useMemo(() => items.filter((i) => !failed.has(i.path)), [items, failed]);
   const tiles = useMemo(() => mediaTiles(live), [live]);
   const { shown, more } = stripLayout(tiles);
-  // The lightbox walks every file in tile order, pairs' sides included, so arrows reach them all.
+  // The viewer walks every file in tile order, pairs' sides included, so arrows reach them all.
   const order = useMemo(() => tiles.flatMap((t) => (t.kind === "pair" ? [t.before, t.after] : [t.item])), [tiles]);
-  const [open, setOpen] = useState<number | null>(null);
+  const rpc = useRpc<RpcContract>();
+  const box = useRef<HTMLDivElement>(null);
+  const files = useMemo(() => order.map((i) => viewerItem(i, threadId, rpc)), [order, threadId, rpc]);
+  const { open, viewer } = useImageViewer({ threadId, here: "This reply", el: () => box.current, images: () => files });
+  const openAt = (k: number) => files[k] && open(files[k]);
   const [pair, setPair] = useState<Extract<MediaTile<StripItem>, { kind: "pair" }> | null>(null);
   const fail = useCallback((path: string) => setFailed((s) => (s.has(path) ? s : new Set(s).add(path))), []);
   if (!shown.length) return null;
   const firstHidden = shown.length < tiles.length ? order.indexOf(tileFirst(tiles[shown.length])) : -1;
   return (
-    <div data-iris-root="" className="iris-media-strip w-full min-w-0">
+    <div ref={box} data-iris-root="" className="iris-media-strip w-full min-w-0">
       <div role="list" aria-label="Linked screenshots" className="flex min-w-0 gap-1.5 overflow-x-auto pb-1">
         {shown.map((t) =>
           t.kind === "pair" ? (
             <PairTile key={`${t.before.path}\0${t.after.path}`} tile={t} threadId={threadId} onOpen={() => setPair(t)} onFail={fail} />
           ) : (
-            <MediaTileButton key={t.item.path} item={t.item} threadId={threadId} onOpen={() => setOpen(order.indexOf(t.item))} onFail={fail} />
+            <MediaTileButton key={t.item.path} item={t.item} threadId={threadId} onOpen={() => openAt(order.indexOf(t.item))} onFail={fail} />
           ),
         )}
         {more > 0 ? (
           <div role="listitem" className="shrink-0">
             <button
               type="button"
-              onClick={() => setOpen(Math.max(0, firstHidden))}
+              onClick={() => openAt(Math.max(0, firstHidden))}
               aria-label={`${more} more linked ${more === 1 ? "file" : "files"}`}
               className="grid h-16 min-w-11 place-items-center rounded-md bg-muted/60 px-3 text-xs tabular-nums text-muted-foreground shadow-[0_0_0_1px_var(--border)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50"
             >
@@ -180,7 +207,7 @@ export function MediaStrip({ items, threadId }: { items: readonly StripItem[]; t
           </div>
         ) : null}
       </div>
-      {open !== null && order[open] ? <MediaLightbox order={order} index={open} onIndex={setOpen} onClose={() => setOpen(null)} threadId={threadId} /> : null}
+      {viewer}
       {pair ? <CompareDialog tile={pair} threadId={threadId} onClose={() => setPair(null)} /> : null}
     </div>
   );
@@ -261,37 +288,6 @@ function PairTile({ tile, threadId, onOpen, onFail }: { tile: Extract<MediaTile<
 }
 
 // ---------- full size ----------
-
-const BbLightbox = (sdk as { experimental_ImageLightbox?: typeof sdk.experimental_ImageLightbox }).experimental_ImageLightbox;
-
-/** bb's lightbox over every linked file, arrows between them. */
-function MediaLightbox({ order, index, onIndex, onClose, threadId }: { order: readonly StripItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; threadId: string | null }) {
-  const item = order[index];
-  const url = useItemUrl(item, threadId);
-  const many = order.length > 1;
-  const step = (d: number) => onIndex(wrapIndex(index, d, order.length));
-  const name = baseName(item.path);
-  if (!BbLightbox) {
-    // An older bb: Iris's own lightbox, images only.
-    const images = order.map((i) => ({ src: i.path, alt: baseName(i.path), caption: i.path }));
-    const states = order.map((i, k) => (k === index && url ? { status: "ok" as const, url } : { status: "loading" as const }));
-    return <Lightbox images={images} states={states} index={index} onIndex={onIndex} onClose={onClose} />;
-  }
-  return (
-    <BbLightbox
-      isOpen
-      title={name}
-      imageAlt={name}
-      imageSrc={url}
-      mediaType={item.kind}
-      hasMultipleImages={many}
-      navigationStatus={many ? `${index + 1} of ${order.length}` : undefined}
-      onClose={onClose}
-      onNext={many ? () => step(1) : undefined}
-      onPrevious={many ? () => step(-1) : undefined}
-    />
-  );
-}
 
 /** A pair side by side in Compare, in a dialog over the page. */
 function CompareDialog({ tile, threadId, onClose }: { tile: Extract<MediaTile<StripItem>, { kind: "pair" }>; threadId: string | null; onClose: () => void }) {
