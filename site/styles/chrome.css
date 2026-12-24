@@ -1,6 +1,6 @@
 /* The site's frame: the nav, toasts, the pages that failed or are loading, and the footer. */
 
-.site-main { outline: none; }
+.site-main, .site .site-main:focus-visible { outline: none; }
 .page-loading { min-height: 60vh; }
 .page-failed { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 480px; margin: 0 auto; padding: 160px 24px; }
 .page-failed h1 { font-size: 24px; line-height: 32px; font-weight: 590; letter-spacing: -0.012em; }

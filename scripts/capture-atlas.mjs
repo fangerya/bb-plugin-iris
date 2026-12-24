@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Screenshots every component's preview from the built playground site, in Ayu
+// Screenshots every component's preview from its page on the built site, in Ayu
 // Dark and Ayu Light (themes with a colored accent), as WebP in docs/atlas/<theme>/<Name>.webp for the README.
 //   (serve site-dist/ first) PW=<playwright> SITE=http://127.0.0.1:8765/ node scripts/capture-atlas.mjs [Name...]
 import { execFileSync } from "node:child_process";
@@ -22,14 +22,14 @@ for (const [theme, label] of [["dark", "Ayu Dark"], ["light", "Ayu Light"]]) {
   await ctx.addInitScript((t) => localStorage.setItem("iris-site-theme", t), label);
   const page = await ctx.newPage();
   await page.goto(`${site}#/components`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".iris-gallery", { timeout: 60_000 });
-  const names = only.length ? only : await page.$$eval(".iris-gallery [data-entry]", (els) => els.map((e) => e.getAttribute("data-entry")).filter((n) => n && !n.startsWith("react-")));
+  await page.waitForSelector(".docs-nav [data-entry]", { timeout: 60_000 });
+  const names = only.length ? only : await page.$$eval(".docs-nav [data-entry]", (els) => els.map((e) => e.getAttribute("data-entry")).filter((n) => n && !n.startsWith("react-")));
   for (const name of names) {
-    await page.evaluate((n) => { location.hash = `#/${n}`; }, name);
-    const stage = await page.waitForSelector("[data-iris-stage]", { timeout: 30_000 });
+    await page.evaluate((n) => { location.hash = `#/components/${n}`; }, name);
+    const stage = await page.waitForSelector(`.docs-stage[data-iris-stage="${name}"]`, { timeout: 30_000 });
     await page.waitForTimeout(800);
     for (let t = 0; t < 30; t++) {
-      if (!(await page.$("[data-iris-stage] .iris-shimmer"))) break;
+      if (!(await page.$(".docs-stage .iris-shimmer"))) break;
       await page.waitForTimeout(500);
     }
     await page.waitForTimeout(1800);

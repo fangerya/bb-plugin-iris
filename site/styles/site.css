@@ -60,7 +60,9 @@
   --site-fill-2: color-mix(in oklab, var(--foreground) 10%, transparent);
   --site-t1: var(--foreground);
   --site-t2: color-mix(in oklab, var(--foreground) 86%, var(--background));
-  --site-t3: var(--muted-foreground);
+  /* A theme's muted text can sit under 4.5:1 on its own background; pulled toward the text color it clears it.
+     Light themes need a harder pull (below): their text color is itself a mid gray. */
+  --site-t3: color-mix(in oklab, var(--muted-foreground) 68%, var(--foreground));
   --site-t4: color-mix(in oklab, var(--muted-foreground) 72%, var(--background));
   --site-btn: var(--foreground);
   --site-btn-hover: color-mix(in oklab, var(--foreground) 88%, var(--background));
@@ -78,6 +80,10 @@
   --site-ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   /* Cards draw code in the same monospace as the page. */
   --font-mono: var(--site-mono);
+}
+:root:not(.dark) {
+  --site-t2: color-mix(in oklab, var(--foreground) 95%, var(--background));
+  --site-t3: color-mix(in oklab, var(--muted-foreground) 38%, var(--foreground));
 }
 :root[data-site-theme="iris-dark"] {
   --site-bg: #08090a;
@@ -208,6 +214,10 @@
   .tok-number { color: color-mix(in oklab, var(--warning, #e9a23b) 86%, var(--site-t1)); }
   .tok-punct, .tok-op { color: var(--site-t3); }
   .tok-comment { color: var(--site-t3); font-style: italic; }
+  /* On a light theme the same hues are darkened until they clear 4.5:1 on the editor. */
+  :root:not(.dark) .tok-attr { color: color-mix(in oklab, var(--file-accent, var(--primary)) 72%, #000); }
+  :root:not(.dark) .tok-string { color: color-mix(in oklab, var(--success, #4cb782) 66%, #000); }
+  :root:not(.dark) .tok-number { color: color-mix(in oklab, var(--warning, #e9a23b) 62%, #000); }
 
   @media (prefers-reduced-motion: reduce) {
     .site *, .site *::before, .site *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }

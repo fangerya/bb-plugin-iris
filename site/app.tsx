@@ -2,7 +2,7 @@
 // (command palette, phone menu). The front page is part of this bundle and is also rendered to
 // HTML at build time (site/prerender.tsx); the components browser and the playground load on
 // their own, and so does the card renderer.
-import { Component, Suspense, lazy, useCallback, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { Nav } from "./chrome/nav";
 import { Landing } from "./landing";
 import { CardRenderer, type CardProps } from "./live";
@@ -113,6 +113,17 @@ export function App({ initialHash = "" }: { initialHash?: string }) {
     window.scrollTo(0, 0);
     setOverlay(null);
   }, [route.page]);
+  // A new page starts keyboard and screen reader users at its content, not back at the top of the nav.
+  // A family link is left alone: the index moves focus to that family's heading itself.
+  const place = route.page === "components" ? `components/${route.name ?? ""}` : route.page;
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!landed.current) {
+      landed.current = true;
+      return;
+    }
+    if (!/^components\/family-/i.test(place)) document.getElementById("site-main")?.focus({ preventScroll: true });
+  }, [place]);
   const title = routeTitle(route);
   useEffect(() => {
     document.title = title;

@@ -7,7 +7,8 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
 }
 
 function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
-  return <TabsPrimitive.List data-slot="tabs-list" className={cn("ui-tabs-list", className)} {...props} />;
+  // Arrow keys switch the tab as they move, so one key press shows the other view.
+  return <TabsPrimitive.List data-slot="tabs-list" activateOnFocus className={cn("ui-tabs-list", className)} {...props} />;
 }
 
 function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {

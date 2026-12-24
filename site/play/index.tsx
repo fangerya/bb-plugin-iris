@@ -218,6 +218,7 @@ export default function Playground({ shared, badLink, surface = null }: { shared
   const empty = !source.trim();
   return (
     <div className="play" data-view={view}>
+      <h1 className="sr">Playground</h1>
       <Tabs className="play-switch" value={view} onValueChange={(v) => setView(v === "preview" ? "preview" : "edit")}>
         <TabsList aria-label="Pane">
           <TabsTrigger value="edit">Markup</TabsTrigger>

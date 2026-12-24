@@ -294,7 +294,7 @@ function Detail({ entry }: { entry: Entry }) {
             ) : null}
           </div>
         </div>
-        <TabsContent value="preview" className="doc-stage docs-stage" data-iris-stage="">
+        <TabsContent value="preview" className="doc-stage docs-stage" data-iris-stage={entry.id}>
           <div key={run} className="doc-stage-inner" data-width={width}>
             <Example entry={entry} />
           </div>

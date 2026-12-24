@@ -25,6 +25,7 @@
 .docs-nav li a:hover { color: var(--site-t1); background: var(--site-fill); }
 .docs-nav li a[aria-current="page"] { color: var(--site-t1); background: var(--site-fill-2); }
 .docs-nav-hint { flex-shrink: 0; font-family: var(--site-font); font-size: 12px; color: var(--site-t3); }
+[aria-current="page"] > .docs-nav-hint { color: inherit; }
 .docs-nav-none { padding: 16px 8px; font-size: 13px; line-height: 20px; color: var(--site-t3); }
 
 /* ------------------------------------------------------------------ page heads */
@@ -137,3 +138,5 @@
   .props td:last-child { margin-top: 6px; }
   .doc-pager { margin-top: 48px; }
 }
+
+.idx-family h2:focus { outline: none; }

@@ -64,7 +64,6 @@
 .sheet-links { display: flex; flex-direction: column; padding: 12px var(--site-pad) 0; }
 .sheet-links a { display: flex; align-items: center; justify-content: space-between; height: 60px; border-bottom: 1px solid var(--site-line-soft); font-size: 22px; font-weight: 590; letter-spacing: -0.012em; color: var(--site-t1); }
 .sheet-links a svg { color: var(--site-t4); }
-.sheet-links a[aria-current="page"] { color: var(--site-t3); }
 .sheet-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: auto; padding: 32px var(--site-pad) 40px; font-size: 13px; line-height: 20px; color: var(--site-t3); }
 .sheet-foot .cmd { width: 100%; }
 .sheet-foot .cmd code { flex: 1; text-align: left; }
@@ -73,14 +72,15 @@
    A transparent textarea over a highlighted copy of its text. site/editor.tsx counts on the
    22px line and the 16px padding. */
 .ed { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; font-family: var(--site-mono); font-size: 13px; line-height: 22px; font-feature-settings: normal; }
-.ed-gutter { flex-shrink: 0; width: 48px; padding: 16px 0; overflow: hidden; color: var(--site-t4); text-align: right; user-select: none; }
+.ed-gutter { flex-shrink: 0; width: 48px; padding: 16px 0; overflow: hidden; color: var(--site-t3); text-align: right; user-select: none; }
 .ed-gutter > div > div { height: 22px; padding-right: 16px; }
 .ed-gutter [data-on] { color: var(--site-t1); }
 .ed-gutter [data-off] { opacity: 0.45; }
 .ed-body { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .ed-layer { position: absolute; left: 0; top: 0; min-width: 100%; padding: 16px 20px 16px 0; pointer-events: none; }
 .ed-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 16px 20px 16px 0; overflow: auto; border: 0; background: transparent; color: transparent; caret-color: var(--site-t1); font: inherit; letter-spacing: 0; white-space: pre; tab-size: 2; resize: none; outline: none !important; scrollbar-width: thin; scrollbar-color: var(--site-line-strong) transparent; }
-.ed:focus-within .ed-gutter { color: var(--site-t3); }
+/* The caret shows where typing goes; a bar down the edge shows the editor holds focus. */
+.ed:focus-within::after { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 3; width: 2px; background: var(--site-focus); pointer-events: none; }
 .ed-band { position: absolute; inset: 0; pointer-events: none; }
 .ed-mark { position: absolute; left: -48px; right: 0; height: 22px; background: var(--site-fill-2); }
 /* Lines the stream hasn't reached yet sit under a veil of the pane's own color. */
