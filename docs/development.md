@@ -24,7 +24,7 @@ bb plugin install . && bb plugin dev
 
 Develop against the one installed Iris: install the checkout once (`bb plugin install .`) and run `bb plugin dev`, which rebuilds and reloads on every save. Don't install extra copies under other ids.
 
-`npm run release:check` runs the tests, the type check, the site build, the release drift check, the plugin build and the eval gate.
+`npm run release:check` runs the tests, the type check, the site build, the release drift check, the README link check, the plugin build and the eval gate.
 
 ## Evals
 
@@ -52,7 +52,7 @@ The playground is the real gallery with bb's SDK swapped for a stand-in (`site/`
 |---|---|
 | `node scripts/build-site.mjs` | Builds the site into `site-dist/` |
 | `scripts/capture-site-css.mjs` | Refreshes bb's CSS from a running bb |
-| `scripts/record-demo.mjs` with `scripts/encode-demo.sh` | Re-records the demo video frame by frame from a separate dev bb |
+| `scripts/record-demo.mjs`, then `scripts/encode-demo.sh <framesDir>` | Re-records the demo video (`docs/demo.mp4` and its poster) frame by frame from a separate dev bb |
 
 ## The README's pictures
 

@@ -76,7 +76,7 @@
     "typecheck": "tsc --noEmit",
     "eval": "tsx evals/run.ts",
     "eval:gate": "tsx evals/run.ts --gate",
-    "release:check": "vitest run && tsc --noEmit && node scripts/build-site.mjs && tsx scripts/check-release-drift.mjs --check-chunks && bb plugin build && tsx evals/run.ts --gate",
+    "release:check": "vitest run && tsc --noEmit && node scripts/build-site.mjs && tsx scripts/check-release-drift.mjs --check-chunks && node scripts/readme-check.mjs && bb plugin build && tsx evals/run.ts --gate",
     "lint": "oxlint --report-unused-disable-directives",
     "check:drift": "tsx scripts/check-release-drift.mjs",
     "deploy:site": "node scripts/deploy-site.mjs"

@@ -22,12 +22,19 @@ Iris works without any setup. These settings change how often agents draw, which
 | `webLookups` | Maps, place search and photos through Iris's server (OpenStreetMap, Photon, Wikimedia Commons) | `true` |
 | `mediaStrip` | Thumbnails above an agent reply for the images and videos it links | `true` |
 
-Change one, then reload the plugin:
+Change one with:
 
 ```sh
 bb plugin config iris set <key> <value>
-bb plugin reload iris
 ```
+
+When a change applies:
+
+| Setting | Applies |
+|---|---|
+| `stance` | After `bb plugin reload iris` |
+| `rollout`, `workers`, `skipPlugins` | To the next thread that starts |
+| `statusRow`, `webLookups`, `mediaStrip` | Right away |
 
 ## Which threads learn Iris
 
@@ -48,7 +55,7 @@ Iris decides in this order, and the first rule that applies wins:
 5. A top-level thread learns all of it.
 6. A visible thread that an agent spawned learns what `workers` says.
 
-A change applies to the next thread that starts.
+A change to `rollout`, `workers` or `skipPlugins` applies to the next thread that starts, with no reload.
 
 ## What it costs in context
 
