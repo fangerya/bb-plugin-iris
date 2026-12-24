@@ -85,6 +85,10 @@ const prePaint = `(function () {
 // The component count comes from the catalog itself, so the description never goes stale.
 const catalog = await build({ absWorkingDir: root, entryPoints: ["core/catalog/index.ts"], bundle: true, write: false, format: "esm", platform: "neutral", logLevel: "warning" });
 const { CATALOG } = await import(`data:text/javascript;base64,${Buffer.from(catalog.outputFiles[0].text).toString("base64")}`);
+// bb scopes a plugin's utilities to an attribute whose name has changed between bb versions, so the
+// page carries whichever one the captured stylesheet uses. On body, so menus and dialogs match too.
+const scopes = [...new Set([...(await css("iris.css")).matchAll(/:where\(\[(data-bb-plugin[\w-]*(?:="iris")?)\]\)/g)].map((m) => ` ${m[1]}`))].join("");
+if (!scopes) throw new Error("site/css/iris.css has no plugin scope: every card would draw unstyled. Did bb change how it scopes plugin CSS?");
 const title = "Iris: live, interactive UI for bb chat";
 const description = `${CATALOG.length} components agents draw as live cards in bb: charts, tables, plans, diffs, test runs, pickers and small apps, in your theme. Try every one here.`;
 const image = `${SITE_URL}social-preview.png`;
@@ -117,7 +121,7 @@ await writeFile(
 <link rel="stylesheet" href="${siteCss}">
 <script>window.__IRIS_CHUNK_BASE__ = new URL("./c/", location.href).href; window.__IRIS_DEMO_THREAD__ = "thr_playground";</script>
 </head>
-<body>
+<body${scopes}>
 <div id="root" data-bb-plugin="iris" data-bb-plugin-root></div>
 <script type="module" src="${appJs}"></script>
 </body>
