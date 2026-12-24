@@ -128,7 +128,7 @@ if (args.has("--check-chunks")) {
   });
   if (unused.length) problems.push(`package.json declares dependencies nothing uses: ${unused.join(", ")}`);
   // The plugin's own source (not tests, whose strings name made-up packages). React and react-dom
-  // come with bb (the SDK's peers); the rest are aliases and esbuild's virtual modules.
+  // come with bb (the SDK's peers); the rest are aliases (@checkout: scripts/capture-readme.mjs) and esbuild's virtual modules.
   const provided = new Set(["react", "react-dom", "iris", "@iris/ui", "iris-shared-host"]);
   const builtins = new Set(builtinModules);
   const missing = new Map();
@@ -136,7 +136,7 @@ if (args.has("--check-chunks")) {
     if (!/\.m?[jt]sx?$/.test(file) || file.startsWith("tests/")) continue;
     for (const m of text.matchAll(/^\s*(?:import|export)\s[^;]*?\bfrom\s*["']([^"'.][^"']*)["']|^\s*import\s*["']([^"'.][^"']*)["']/gm)) {
       const spec = m[1] ?? m[2];
-      if (spec.startsWith("node:") || spec.startsWith("@/") || spec.startsWith("virtual:") || builtins.has(spec)) continue;
+      if (spec.startsWith("node:") || spec.startsWith("@/") || spec.startsWith("@checkout/") || spec.startsWith("virtual:") || builtins.has(spec)) continue;
       const name = pkgName(spec);
       if (!declared[name] && !provided.has(name)) missing.set(name, [...(missing.get(name) ?? []), file]);
     }
