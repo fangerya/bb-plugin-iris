@@ -86,13 +86,34 @@ export function App({ initialHash = "" }: { initialHash?: string }) {
   const [theme, setTheme] = useTheme(home);
   const renderer = useRenderer();
   const [overlay, setOverlay] = useState<Overlay>(null);
-  // The overlays' code is fetched when the page goes quiet, or at once when one is asked for.
+  // The overlays' code (palette, menus) is fetched at once when one is asked for. Before that: on the landing with
+  // a mouse or a keyboard, at the first sign of reaching for it (the pointer or focus enters the nav, or a shortcut's
+  // modifier goes down), so the first load doesn't carry it; elsewhere, where the nav shows the theme menu, and on
+  // touch screens, where a tap is the only sign, when the page goes quiet.
   const [overlaysWanted, setOverlaysWanted] = useState(false);
   useEffect(() => {
+    if (overlaysWanted) return;
+    if (home && window.matchMedia("(hover: hover)").matches) {
+      const warm = () => void loadOverlays();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Meta" || e.key === "Control") warm();
+      };
+      const onReach = (e: Event) => {
+        if (e.target instanceof Element && e.target.closest(".nav")) warm();
+      };
+      addEventListener("keydown", onKey);
+      addEventListener("pointerover", onReach);
+      addEventListener("focusin", onReach);
+      return () => {
+        removeEventListener("keydown", onKey);
+        removeEventListener("pointerover", onReach);
+        removeEventListener("focusin", onReach);
+      };
+    }
     const idle = window.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 1500));
     const id = idle(() => void loadOverlays().then(() => setOverlaysWanted(true)), { timeout: 4000 });
     return () => (window.cancelIdleCallback ?? clearTimeout)(id as number);
-  }, []);
+  }, [home, overlaysWanted]);
   const open = useCallback((o: Overlay) => {
     if (o) setOverlaysWanted(true);
     setOverlay(o);
