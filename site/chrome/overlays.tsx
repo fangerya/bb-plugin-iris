@@ -8,7 +8,7 @@ import { INSTALL, REPO, copyInstall, copyText } from "../share";
 import { THEMES, THEME_NAMES, isTheme, type ThemeName } from "../themes";
 import { toast } from "../toast";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "../ui/command";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, useCloseAbove } from "../ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { InstallCommand } from "./install";
 import { GitHubMark, Mark } from "./mark";
@@ -71,7 +71,7 @@ function Palette({ open, close, page, theme, setTheme }: { open: boolean; close:
         <DialogTitle>Search Iris</DialogTitle>
         <DialogDescription>Find a component, go to a page, or run an action.</DialogDescription>
         <Command label="Search Iris" loop>
-          <CommandInput value={query} onValueChange={setQuery} placeholder="Search components, pages and actions" end={<kbd className="kbd">esc</kbd>} />
+          <CommandInput value={query} onValueChange={setQuery} placeholder="Search components, pages and actions" end={<kbd className="kbd keys-only">esc</kbd>} />
           <CommandList>
             <CommandEmpty>Nothing matches "{query.slice(0, 40)}". Try a component's name, like Chart or Plan.</CommandEmpty>
             <CommandGroup heading="Pages">
@@ -130,7 +130,7 @@ function Palette({ open, close, page, theme, setTheme }: { open: boolean; close:
               ))}
             </CommandGroup>
           </CommandList>
-          <div className="ui-command-foot" aria-hidden="true">
+          <div className="ui-command-foot keys-only" aria-hidden="true">
             <span>
               <kbd className="kbd">↑</kbd>
               <kbd className="kbd">↓</kbd>
@@ -153,7 +153,11 @@ function Palette({ open, close, page, theme, setTheme }: { open: boolean; close:
   );
 }
 
+/** The last width at which the nav shows the menu button: the max-width of that rule in site/styles/chrome.css. */
+const MENU_UP_TO = 900;
+
 function PhoneMenu({ open, close, page }: { open: boolean; close: () => void; page: Route["page"] }) {
+  useCloseAbove(open, MENU_UP_TO, close);
   const links = [
     { label: "Home", to: "#/", page: "home" },
     { label: "Components", to: "#/components", page: "components" },

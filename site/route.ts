@@ -14,6 +14,26 @@ export type Route =
  */
 export type Surface = { kind: "strip"; text: string } | { kind: "open"; path: string };
 
+/** A strip or file link as one string, so two links compare by what they open. Null for no link. */
+export function surfaceId(link: Surface | null | undefined): string | null {
+  return link ? `${link.kind}:${link.kind === "strip" ? link.text : link.path}` : null;
+}
+
+/**
+ * What the playground does when its address changes. `held` is the strip or file link it last followed
+ * (null once the person replaced what the editor holds); `link` is the one in the address now.
+ * - "show": a link it has not followed, or not since the person moved on: the editor takes it.
+ * - "draft": the address dropped a link that is still on screen (Playground in the nav, Back): the card
+ *   draft returns. Not when the address now carries a card link, which fills the editor itself.
+ * - "keep": nothing to do.
+ */
+export function followSurface(held: string | null, link: Surface | null | undefined, cardLink = false): { held: string | null; action: "show" | "draft" | "keep" } {
+  const id = surfaceId(link);
+  if (id === held) return { held, action: "keep" };
+  if (id) return { held: id, action: "show" };
+  return { held: null, action: cardLink ? "keep" : "draft" };
+}
+
 export const SITE_TITLE = "Iris: live, interactive UI for bb chat";
 
 /** #/, #/components, #/components/Chart, #/Chart and #/play?c=<code>. */

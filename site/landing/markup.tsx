@@ -2,10 +2,11 @@
 // the right, tied together. Pointing at a line (or moving the slider under the markup) draws the
 // block only up to that line, the way a reply streams in; editing the markup redraws the card.
 import { ArrowUpRight, RotateCcw } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useReducer, useState } from "react";
 import { Editor } from "../editor";
 import { ESTIMATE } from "../examples";
 import { Live } from "../live";
+import { NO_PREVIEW, drawnThrough, previewStep } from "../preview";
 import { playLink } from "../share";
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -25,14 +26,17 @@ const STEPS = [
 
 export function Markup() {
   const [source, setSource] = useState(ESTIMATE);
-  // The line the pointer is on, and the line the slider stopped at; either draws the block up to there.
-  const [hover, setHover] = useState<number | null>(null);
-  const [stop, setStop] = useState<number | null>(null);
+  // The line a mouse rests on, and the line the slider stopped at; either draws the block up to there.
+  // An edit clears both (site/preview.ts), so the card never hides what is being typed.
+  const [preview, send] = useReducer(previewStep, NO_PREVIEW);
+  const edit = (next: string) => {
+    setSource(next);
+    send({ type: "edit" });
+  };
   const settled = useDebounced(source, 150);
   const lines = source.split("\n");
   const last = lines.length - 1;
-  const at = hover ?? stop;
-  const partial = at !== null && at < last;
+  const { at, partial } = drawnThrough(preview, lines.length);
   const shown = partial ? lines.slice(0, at + 1).join("\n") : settled;
   const hint = useId();
   return (
@@ -52,7 +56,7 @@ export function Markup() {
               <span className="mono">```iris</span>
               <span className="pane-bar-end">
                 {source === ESTIMATE ? null : (
-                  <button type="button" className="pane-link" onClick={() => setSource(ESTIMATE)}>
+                  <button type="button" className="pane-link" onClick={() => edit(ESTIMATE)}>
                     <RotateCcw size={13} aria-hidden="true" />
                     Reset
                   </button>
@@ -66,12 +70,12 @@ export function Markup() {
             <p id={hint} className="sr">
               Tab indents. Press Escape, then Tab, to leave the editor.
             </p>
-            <Editor value={source} onChange={setSource} label="Iris markup" hint={hint} mark={partial ? at : null} onLine={setHover} />
+            <Editor value={source} onChange={edit} label="Iris markup" hint={hint} mark={partial ? at : null} onPreview={send} />
             <label className="scrub">
               <span>Drawn through line</span>
-              <input type="range" min={1} max={lines.length} step={1} value={(at ?? last) + 1} onChange={(e) => setStop(+e.target.value - 1 >= last ? null : +e.target.value - 1)} aria-valuetext={`Line ${(at ?? last) + 1} of ${lines.length}`} />
+              <input type="range" min={1} max={lines.length} step={1} value={at + 1} onChange={(e) => send({ type: "scrub", line: +e.target.value - 1, last })} aria-valuetext={`Line ${at + 1} of ${lines.length}`} />
               <output className="mono">
-                {(at ?? last) + 1}/{lines.length}
+                {at + 1}/{lines.length}
               </output>
             </label>
           </div>

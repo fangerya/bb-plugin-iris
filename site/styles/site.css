@@ -193,6 +193,10 @@
   .btn-icon { width: 32px; padding: 0; }
   .btn svg { flex-shrink: 0; }
 
+  /* A hint about keys, left out where the screen is touched and there is likely no keyboard. */
+  @media (hover: none) and (pointer: coarse) {
+    .keys-only { display: none; }
+  }
   .kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; font-family: var(--site-font); font-size: 11px; line-height: 1; font-weight: 510; color: var(--site-t3); background: var(--site-fill); box-shadow: inset 0 0 0 1px var(--site-line); }
 
   /* The install command: a line of monospace that copies itself. */

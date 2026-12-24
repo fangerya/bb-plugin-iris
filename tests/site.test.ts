@@ -8,7 +8,10 @@ import { KIT } from "../core/react-kit";
 import { check } from "../core/check";
 import { ENTRIES, FAMILIES, OPENING, findEntry, firstSentence as opening, matches } from "../site/docs/entries";
 import { GALLERY, PHONE_TABLE, PORTABLE, STRIP_REPLY, THEMED_CHART, themed } from "../site/landing/fragments";
-import { parseRoute, routeTitle, shareLink, SITE_TITLE, stepIndex } from "../site/route";
+import { followSurface, parseRoute, routeTitle, shareLink, SITE_TITLE, stepIndex, surfaceId } from "../site/route";
+import { drawnThrough, lineAt, NO_PREVIEW, previewStep, type Preview, type PreviewEvent } from "../site/preview";
+import { arrive, parseSaved, recall, remember, withKey } from "../site/scroll-memory";
+import { defaultTheme, isTheme, LANDING_THEME } from "../site/themes";
 
 // scripts/build-site.mjs defines the version at build time; the site's SDK stand-in reads it.
 vi.hoisted(() => Object.assign(globalThis, { __IRIS_VERSION__: "0.0.0-test" }));
@@ -108,6 +111,155 @@ describe("site landing cards", () => {
   it("stack the phone table: more columns than a phone-wide card can hold", () => {
     const row = /\{ route:[^}]*\}/.exec(PHONE_TABLE)?.[0] ?? "";
     expect(row.match(/\b\w+: "/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("site markup preview", () => {
+  const run = (events: PreviewEvent[], from: Preview = NO_PREVIEW) => events.reduce(previewStep, from);
+  const mouse = (line: number | null): PreviewEvent => ({ type: "point", line, pointer: "mouse" });
+
+  it("draws the whole card until a mouse rests on a line", () => {
+    expect(drawnThrough(NO_PREVIEW, 13)).toEqual({ at: 12, partial: false });
+    expect(drawnThrough(run([{ type: "enter" }, mouse(1)]), 13)).toEqual({ at: 1, partial: true });
+    // Off the text, and out of the editor, the card is whole again.
+    expect(drawnThrough(run([{ type: "enter" }, mouse(1), mouse(null)]), 13).partial).toBe(false);
+    expect(drawnThrough(run([{ type: "enter" }, mouse(1), { type: "leave" }]), 13).partial).toBe(false);
+  });
+
+  it("never previews for a finger or a pen", () => {
+    for (const pointer of ["touch", "pen", ""]) {
+      const p = run([{ type: "enter" }, { type: "point", line: 1, pointer }]);
+      expect(p.hover).toBeNull();
+      expect(drawnThrough(p, 13)).toEqual({ at: 12, partial: false });
+    }
+  });
+
+  it("shows the whole card from the first click or keystroke, with the pointer still on a line", () => {
+    // The review's case: the pointer rests on line 2, the person clicks in and types.
+    const typing = run([{ type: "enter" }, mouse(1), { type: "edit" }]);
+    expect(typing).toEqual({ hover: null, stop: null, armed: false });
+    expect(drawnThrough(typing, 13)).toEqual({ at: 12, partial: false });
+    // The mouse twitching while they type previews nothing.
+    expect(drawnThrough(run([mouse(1), mouse(2), { type: "edit" }, mouse(3)], typing), 14).partial).toBe(false);
+    // Leaving and coming back is a new hover.
+    expect(drawnThrough(run([{ type: "leave" }, { type: "enter" }, mouse(3)], typing), 13)).toEqual({ at: 3, partial: true });
+  });
+
+  it("lets the slider stop on a line, and an edit clear it", () => {
+    const stopped = run([{ type: "scrub", line: 6, last: 12 }]);
+    expect(drawnThrough(stopped, 13)).toEqual({ at: 6, partial: true });
+    expect(run([{ type: "scrub", line: 12, last: 12 }], stopped).stop).toBeNull();
+    expect(run([{ type: "edit" }], stopped).stop).toBeNull();
+    // A hovered line wins over the slider's while the mouse is there.
+    expect(drawnThrough(run([{ type: "enter" }, mouse(2)], stopped), 13).at).toBe(2);
+  });
+
+  it("never counts past the last line", () => {
+    // The review's "7/1": the slider sat on line 7 and the text shrank to one line.
+    const stopped = run([{ type: "scrub", line: 6, last: 12 }]);
+    expect(drawnThrough(stopped, 1)).toEqual({ at: 0, partial: false });
+    expect(drawnThrough(stopped, 0)).toEqual({ at: 0, partial: false });
+    expect(drawnThrough({ hover: 40, stop: null, armed: true }, 3)).toEqual({ at: 2, partial: false });
+    expect(drawnThrough({ hover: -2, stop: null, armed: true }, 3)).toEqual({ at: 0, partial: true });
+  });
+
+  it("finds the line under the pointer, and none outside the text", () => {
+    expect(lineAt(0, 20, 3)).toBe(0);
+    expect(lineAt(59, 20, 3)).toBe(2);
+    expect(lineAt(60, 20, 3)).toBeNull();
+    expect(lineAt(-1, 20, 3)).toBeNull();
+  });
+});
+
+describe("site scroll memory", () => {
+  it("gives a new history entry a key and starts it at the top", () => {
+    const at = arrive(null, () => "k1");
+    expect(at).toEqual({ key: "k1", fresh: true });
+    expect(recall({}, at.key)).toBe(0);
+    // Whatever else the entry's state held is kept.
+    expect(withKey({ other: 1 }, "k1")).toEqual({ other: 1, irisEntry: "k1" });
+    expect(withKey(null, "k1")).toEqual({ irisEntry: "k1" });
+    expect(arrive({ irisEntry: "" }, () => "k2")).toEqual({ key: "k2", fresh: true });
+    expect(arrive("text", () => "k3")).toEqual({ key: "k3", fresh: true });
+  });
+
+  it("returns a known entry to where it was", () => {
+    // Front page scrolled to 7890, then the playground, then Back.
+    let saved = remember({}, "home", 7890.4);
+    saved = remember(saved, "play", 0);
+    const back = arrive(withKey(null, "home"), () => "never");
+    expect(back).toEqual({ key: "home", fresh: false });
+    expect(recall(saved, back.key)).toBe(7890);
+    expect(recall(saved, "play")).toBe(0);
+    // Each entry has its own place, the same address twice included.
+    saved = remember(saved, "home-again", 120);
+    expect([recall(saved, "home"), recall(saved, "home-again")]).toEqual([7890, 120]);
+  });
+
+  it("keeps the newest entries and drops the oldest past the cap", () => {
+    let saved = {};
+    for (let i = 0; i < 6; i++) saved = remember(saved, `e${i}`, i * 10 + 5, 4);
+    expect(Object.keys(saved)).toEqual(["e2", "e3", "e4", "e5"]);
+    // Writing an old entry again makes it the newest.
+    saved = remember(saved, "e2", 300, 4);
+    expect(Object.keys(remember(saved, "e9", 1, 4))).toEqual(["e4", "e5", "e2", "e9"]);
+    expect(remember({}, "a", -40).a).toBe(0);
+  });
+
+  it("survives a reload, and storage it can't read", () => {
+    const saved = remember(remember({}, "a", 400), "b", 90);
+    expect(parseSaved(JSON.stringify(saved))).toEqual({ a: 400, b: 90 });
+    for (const bad of [null, "", "{", "[1,2]", "null", "7"]) expect(parseSaved(bad)).toEqual({});
+    expect(parseSaved('{"a":"12","b":5,"c":null}')).toEqual({ b: 5 });
+  });
+});
+
+describe("site playground links", () => {
+  const strip = { kind: "strip", text: "See [shot](a.png)" } as const;
+  const file = { kind: "open", path: "docs/notes.md" } as const;
+
+  it("shows a strip or file link once", () => {
+    expect(followSurface(null, strip)).toEqual({ held: surfaceId(strip), action: "show" });
+    expect(followSurface(surfaceId(strip), strip)).toEqual({ held: surfaceId(strip), action: "keep" });
+    expect(followSurface(surfaceId(strip), file)).toEqual({ held: surfaceId(file), action: "show" });
+    expect(surfaceId(strip)).not.toBe(surfaceId({ kind: "open", path: strip.text }));
+    expect(surfaceId(null)).toBeNull();
+  });
+
+  it("opens the same link again after the person moved on", () => {
+    // Picking an example lets go of the link (held is null) and takes it out of the address.
+    expect(followSurface(null, null)).toEqual({ held: null, action: "keep" });
+    expect(followSurface(null, file)).toEqual({ held: surfaceId(file), action: "show" });
+  });
+
+  it("returns to the card draft when the address drops a link still on screen", () => {
+    // Playground in the nav, or Back, from #/play?strip=... to #/play.
+    expect(followSurface(surfaceId(strip), null)).toEqual({ held: null, action: "draft" });
+    // A card link fills the editor itself.
+    expect(followSurface(surfaceId(strip), null, true)).toEqual({ held: null, action: "keep" });
+  });
+
+  it("reads both kinds of link from the address, and none from the bare playground", () => {
+    const open = parseRoute("#/play?open=docs/notes.md");
+    expect(open.page === "play" && surfaceId(open.surface)).toBe("open:docs/notes.md");
+    const bare = parseRoute("#/play");
+    expect(bare.page === "play" && surfaceId(bare.surface)).toBeNull();
+  });
+});
+
+describe("site themes", () => {
+  it("starts every page in the front page's dark theme, whatever the system prefers", () => {
+    expect(LANDING_THEME).toBe("Iris Dark");
+    const light = vi.fn(() => ({ matches: true }));
+    vi.stubGlobal("matchMedia", light);
+    try {
+      expect(defaultTheme()).toBe("Iris Dark");
+      expect(light).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(isTheme("Ayu Light")).toBe(true);
+    expect(isTheme("System")).toBe(false);
   });
 });
 

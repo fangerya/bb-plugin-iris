@@ -4,10 +4,14 @@
 // card tag by tag. After that the window is the visitor's: the cards work, and the list switches
 // threads.
 import { ArrowUp, ChevronsUpDown, GitBranch, RotateCcw, SquarePen } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Live, prefersLessMotion, useCard } from "../live";
 import { rovingKeys } from "../roving";
+import { arrivedByHistory } from "../scroll-memory";
 import { PINS, THREADS, type Thread } from "./threads";
+
+/** Before the first paint in the browser; the server render of the front page has no layout. */
+const useAfterDraw = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Characters of markup that arrive per tick while the card streams in. */
 const STREAM_STEP = 16;
@@ -96,6 +100,11 @@ export function Workspace() {
   // 0 is the page's first visit to the first thread, which plays; a replay counts up from there.
   const [run, setRun] = useState(0);
   const [playing, setPlaying] = useState(true);
+  // A return to the page (Back, Forward, a reload) shows the reply whole. The page goes back to where it was
+  // scrolled, and on a phone a hero still growing with its reply would move everything below it.
+  useAfterDraw(() => {
+    if (arrivedByHistory()) setPlaying(false);
+  }, []);
   const thread = THREADS[at];
   const select = (k: number) => {
     if (k === at) return;
@@ -157,7 +166,7 @@ export function Workspace() {
           </button>
         </div>
         <div className="win-scroll">
-          <Conversation key={`${thread.id}:${run}`} thread={thread} play={playing} />
+          <Conversation key={`${thread.id}:${run}:${playing ? "play" : "whole"}`} thread={thread} play={playing} />
         </div>
         <div className="win-composer" aria-hidden="true">
           <span>Reply to the agent</span>

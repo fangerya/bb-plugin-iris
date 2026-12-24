@@ -3,6 +3,10 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "./app";
 import { parseRoute } from "./route";
+import { startScrollMemory } from "./scroll-memory";
+
+// Before the first render, so the browser doesn't scroll a page that hasn't drawn yet.
+startScrollMemory();
 
 const root = document.getElementById("root") as HTMLElement;
 if (parseRoute(location.hash).page === "home" && root.firstElementChild) hydrateRoot(root, <App />);

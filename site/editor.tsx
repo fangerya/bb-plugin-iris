@@ -2,6 +2,7 @@
 // of its text, with line numbers. No editor library: the markup is short and the
 // page stays light.
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from "react";
+import { lineAt, type PreviewEvent } from "./preview";
 
 // Every alternative matches without backtracking: an unclosed comment or string runs to the end
 // of its line (or the text) in one match, an escape takes at most one character, and a word is
@@ -59,7 +60,26 @@ function insert(a: HTMLTextAreaElement, from: number, to: number, text: string):
   return typeof document.execCommand === "function" && document.execCommand("insertText", false, text);
 }
 
-export function Editor({ value, onChange, label, api, hint, mark = null, onLine }: { value: string; onChange: (v: string) => void; label: string; api?: Ref<EditorApi>; /** The id of the text that explains the keys. */ hint?: string; /** A line to light up, from 0. */ mark?: number | null; /** The line under the pointer, or null when it leaves. */ onLine?: (line: number | null) => void }) {
+export function Editor({
+  value,
+  onChange,
+  label,
+  api,
+  hint,
+  mark = null,
+  onPreview,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  api?: Ref<EditorApi>;
+  /** The id of the text that explains the keys. */
+  hint?: string;
+  /** A line to light up, from 0. */
+  mark?: number | null;
+  /** For a caller that previews the line under the pointer: where the pointer is and what kind it is, and when the editor takes focus. */
+  onPreview?: (e: PreviewEvent) => void;
+}) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const layer = useRef<HTMLPreElement | null>(null);
   const gutter = useRef<HTMLDivElement | null>(null);
@@ -99,11 +119,12 @@ export function Editor({ value, onChange, label, api, hint, mark = null, onLine 
   };
   useLayoutEffect(sync, [value, mark]);
 
-  const onMove = onLine
-    ? (e: React.MouseEvent<HTMLTextAreaElement>) => {
+  // Pointer events, not mouse events: a tap also fires mouse events (with no mouseleave after it), and the
+  // caller has to tell a mouse from a finger.
+  const onMove = onPreview
+    ? (e: React.PointerEvent<HTMLTextAreaElement>) => {
         const a = e.currentTarget;
-        const line = Math.floor((e.clientY - a.getBoundingClientRect().top - PAD + a.scrollTop) / LINE);
-        onLine(line >= 0 && line < lines ? line : null);
+        onPreview({ type: "point", line: lineAt(e.clientY - a.getBoundingClientRect().top - PAD + a.scrollTop, LINE, lines), pointer: e.pointerType });
       }
     : undefined;
 
@@ -176,8 +197,10 @@ export function Editor({ value, onChange, label, api, hint, mark = null, onLine 
           onChange={(e) => onChange(e.target.value)}
           onScroll={sync}
           onKeyDown={onKeyDown}
-          onMouseMove={onMove}
-          onMouseLeave={onLine ? () => onLine(null) : undefined}
+          onPointerEnter={onPreview ? () => onPreview({ type: "enter" }) : undefined}
+          onPointerMove={onMove}
+          onPointerLeave={onPreview ? () => onPreview({ type: "leave" }) : undefined}
+          onFocus={onPreview ? () => onPreview({ type: "edit" }) : undefined}
           onBlur={() => (escaped.current = false)}
           spellCheck={false}
           autoCapitalize="off"

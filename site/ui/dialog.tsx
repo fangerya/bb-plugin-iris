@@ -1,5 +1,6 @@
 // Dialog (shadcn, on Base UI), drawn in the site's identity: the look lives in site/styles/ui.css.
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { useEffect } from "react";
 import { cn } from "@/site/lib/utils";
 
 function Dialog(props: DialogPrimitive.Root.Props) {
@@ -29,4 +30,21 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
   return <DialogPrimitive.Description data-slot="dialog-description" className={cn("ui-dialog-description", className)} {...props} />;
 }
 
-export { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle };
+/**
+ * Closes a sheet that only exists up to a width when the window grows past it (a phone turned on its side,
+ * a window dragged wider). The button that opened it is gone by then, and left open it would keep the page
+ * from scrolling. `upTo` is the last width, in px, at which the sheet's button shows.
+ */
+function useCloseAbove(open: boolean, upTo: number, close: () => void) {
+  useEffect(() => {
+    if (!open || typeof matchMedia === "undefined") return;
+    const wider = matchMedia(`(min-width: ${upTo + 1}px)`);
+    const check = () => {
+      if (wider.matches) close();
+    };
+    wider.addEventListener("change", check);
+    return () => wider.removeEventListener("change", check);
+  }, [open, upTo, close]);
+}
+
+export { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, useCloseAbove };

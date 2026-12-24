@@ -114,11 +114,11 @@ const GLANCE: Fragment[][] = [
 
 const DECIDE: Fragment[][] = [
   [
-    { lead: "Recommendations to choose from.", text: "Each opens to its evidence and risk. Tick the ones you want and send.", names: ["Proposals"], source: PROPOSALS, height: 380 },
+    { lead: "Recommendations to choose from.", text: "Each opens to its evidence and risk. Tick the ones you want; in bb, the card sends them back as your answer.", names: ["Proposals"], source: PROPOSALS, height: 380 },
     { lead: "A decision.", text: "Options scored against criteria. Drag a weight and the ranking moves.", names: ["Decision"], source: DECISION, height: 380 },
   ],
   [
-    { lead: "Design variants.", text: "Flip through directions in a live preview and send the one on screen.", names: ["Variants"], source: VARIANTS, height: 300 },
+    { lead: "Design variants.", text: "Flip through directions in a live preview. In bb, the one on screen is the one you send.", names: ["Variants"], source: VARIANTS, height: 300 },
     { lead: "A list to put in order.", text: "Drag a row, or use the keys. The order is the answer.", names: ["Rank"], source: RANK, height: 300 },
     { lead: "A color with its contrast.", text: "Checked on every surface it will sit on.", names: ["ColorInput"], source: COLOR, height: 300 },
   ],

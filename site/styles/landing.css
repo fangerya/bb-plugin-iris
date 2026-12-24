@@ -168,7 +168,20 @@
 /* A fragment shows the top of its card and fades out; a control reached by keyboard scrolls into the clear part. */
 /* The art sits at the foot of its cell, so a row of cards lines up under captions of different lengths. */
 .cell:not(.cell-text) > :nth-last-child(2) { margin-bottom: 28px; }
-.cell-art { margin-top: auto; overflow: hidden; scroll-padding-bottom: 96px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); }
+/* It is 4px wider than its column on each side and padded back by as much: cards keep their place, and the
+   1px outline they draw outside their box (a card's ring, a picked option's border) is no longer cut off. */
+.cell-art { margin-top: auto; margin-inline: -4px; padding-inline: 4px; overflow: hidden; scroll-padding-bottom: 96px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); }
+/* A block without a card frame keeps its menu in a row of its own above it on a touch screen, where no hover can
+   bring it up. Above a cropped fragment that row reads as a stray box, and the links beside each fragment lead to
+   the same places, so the fragments leave it out. So does the markup section, where a card drawn only through
+   its first lines has no frame yet and the row would sit alone in the stage; the playground keeps it.
+   Cards with a frame keep their menu in the header.
+   (important: the row's display is set outside the layers, which would otherwise win.) */
+@media (hover: none) {
+  .cell-live > [data-iris-root] > [data-iris-snapshot-skip],
+  .cat-live > [data-iris-root] > [data-iris-snapshot-skip],
+  .split-live > [data-iris-root] > [data-iris-snapshot-skip] { display: none !important; }
+}
 /* The plugin's file viewer, sized to its cell instead of a tab. */
 /* (important: the preview's tab-sized height is set outside the layers, which would otherwise win.) */
 .cell-art .site-open-preview { height: calc(100% - 8px) !important; margin-top: 8px; border-radius: 12px; }
@@ -210,7 +223,9 @@
 .cat-head { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: 24px; min-height: 84px; padding: 20px 24px 20px 28px; border-bottom: 1px solid var(--site-line); }
 .cat-sum { display: -webkit-box; max-width: 62ch; overflow: hidden; font-size: 14px; line-height: 22px; color: var(--site-t3); -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .cat-links { display: flex; flex-shrink: 0; gap: 16px; padding-top: 1px; }
-.cat-stage { display: flex; flex: 1; flex-direction: column; justify-content: safe center; min-height: 0; padding: 28px; overflow: hidden; scroll-padding-bottom: 96px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
+.cat-stage { display: flex; flex: 1; flex-direction: column; justify-content: safe center; min-height: 0; padding: 28px; overflow: hidden; scroll-padding-bottom: 96px; }
+/* Only an example taller than the stage fades out at the foot; one that fits is shown whole. */
+.cat-stage[data-clipped] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
 .cat-live { width: 100%; max-width: 640px; margin-inline: auto; }
 
 /* ------------------------------------------------------------------ install and footer */
@@ -262,7 +277,8 @@
   .cell { padding: 24px 20px 0; }
   .cell-text { padding-bottom: 24px; }
   .cell + .cell, .grid-row[data-cols="3"] .cell:nth-child(3) { border-left: 0; border-top: 1px solid var(--site-line); }
-  .themes { flex-wrap: nowrap; margin-inline: calc(var(--site-pad) * -1); padding: 4px var(--site-pad); overflow-x: auto; scrollbar-width: none; }
+  /* (.themes.inset: the row is also .inset, whose own side padding would otherwise win and start the chips at the screen's edge.) */
+  .themes.inset { flex-wrap: nowrap; margin-inline: calc(var(--site-pad) * -1); padding: 4px var(--site-pad); overflow-x: auto; scroll-padding-inline: var(--site-pad); scrollbar-width: none; }
   .themes::-webkit-scrollbar { display: none; }
   .themes-frame { height: 640px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
   .cat-families { flex-wrap: nowrap; padding: 12px 16px; overflow-x: auto; scrollbar-width: none; }
@@ -273,7 +289,10 @@
   .cat-item { width: auto; padding: 4px 10px; border-radius: 999px; }
   .cat-item-sum { display: none; }
   .cat-head { min-height: 0; padding: 16px 20px; }
-  .cat-stage { height: 420px; padding: 20px 16px; }
+  /* Room for both lines, so a one-line summary doesn't move the page. */
+  .cat-sum { min-height: 44px; }
+  /* (flex: none: as a flex item that grows from nothing the stage took its example's height, and the page moved with every pick.) */
+  .cat-stage { flex: none; height: 420px; padding: 20px 16px; }
   .install { padding-block: 112px; }
   .install h2 { font-size: 34px; line-height: 40px; }
   .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

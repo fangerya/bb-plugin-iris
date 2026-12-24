@@ -7,10 +7,11 @@ import { AppFrame } from "../../ui/app-frame";
 import { CodeView } from "../editor";
 import { useCard } from "../live";
 import { copyText, playLink } from "../share";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, useCloseAbove } from "../ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { ENTRIES, FAMILIES, OPENING, REACT_FAMILY, findEntry, firstSentence, matches, type Entry } from "./entries";
+import { arrivedByHistory } from "../scroll-memory";
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const familyId = (name: string) => `family-${slug(name)}`;
@@ -69,7 +70,7 @@ function Sidebar({ current, index, onGo, searchRef }: { current: Entry | null; /
           spellCheck={false}
         />
         {query ? null : (
-          <kbd className="kbd" aria-hidden="true">
+          <kbd className="kbd keys-only" aria-hidden="true">
             /
           </kbd>
         )}
@@ -215,7 +216,8 @@ function Index({ family }: { family: string | null }) {
   useEffect(() => {
     if (!family) return;
     const el = document.getElementById(familyId(family));
-    el?.scrollIntoView({ block: "start" });
+    // Back, Forward and a reload return to where the page was; only a new visit opens at the family.
+    if (!arrivedByHistory()) el?.scrollIntoView({ block: "start" });
     el?.focus({ preventScroll: true });
   }, [family]);
   return (
@@ -223,7 +225,10 @@ function Index({ family }: { family: string | null }) {
       <header className="doc-head">
         <h1>Components</h1>
         <p className="doc-lead">
-          {IRIS_COUNT} components in {FAMILIES.length - 1} families, and the {KIT_COUNT} parts of the React kit. Each page has a live example, its code and every prop. Press <kbd className="kbd">/</kbd> to search, or <kbd className="kbd">⌘K</kbd> from anywhere.
+          {IRIS_COUNT} components in {FAMILIES.length - 1} families, and the {KIT_COUNT} parts of the React kit. Each page has a live example, its code and every prop.{" "}
+          <span className="keys-only">
+            Press <kbd className="kbd">/</kbd> to search, or <kbd className="kbd">⌘K</kbd> from anywhere.
+          </span>
         </p>
       </header>
       <section className="idx-family idx-first" aria-labelledby="idx-first-title">
@@ -477,6 +482,8 @@ export default function Docs({ name }: { name: string }) {
   const search = useRef<HTMLInputElement | null>(null);
   const [menu, setMenu] = useState(false);
   const closeMenu = useCallback(() => setMenu(false), []);
+  // The list is a sheet only while the sidebar is hidden: up to the max-width of that rule in site/styles/docs.css.
+  useCloseAbove(menu, 860, closeMenu);
   // "/" puts the cursor in the search field, from anywhere on the page.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -488,9 +495,6 @@ export default function Docs({ name }: { name: string }) {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
-  useEffect(() => {
-    if (!family) window.scrollTo(0, 0);
-  }, [name, family]);
   return (
     <div className="docs">
       <aside className="docs-side">

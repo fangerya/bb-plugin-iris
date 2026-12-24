@@ -10,6 +10,33 @@ import { playLink } from "../share";
 
 type Docs = { find: (id: string) => Entry | null; first: (text: string) => string };
 
+/** True while a box's content is taller than the box: the fade at its foot is for content that is cut off, not for content that fits. */
+function useClipped<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [clipped, setClipped] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    const sizes = new ResizeObserver(measure);
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(el);
+      for (const child of el.children) sizes.observe(child);
+      measure();
+    };
+    // The example inside is replaced with every pick, so its box is watched anew each time.
+    const kids = new MutationObserver(watch);
+    kids.observe(el, { childList: true });
+    watch();
+    return () => {
+      sizes.disconnect();
+      kids.disconnect();
+    };
+  }, []);
+  return [ref, clipped];
+}
+
 export function Catalog({ count }: { count: number }) {
   const families = __IRIS_FAMILIES__;
   const [ref, near] = useNear<HTMLDivElement>("700px");
@@ -32,6 +59,7 @@ export function Catalog({ count }: { count: number }) {
     setFamily(k);
     setAt(0);
   };
+  const [stage, clipped] = useClipped<HTMLDivElement>();
   // On a phone the families are one scrolling row: the picked one is brought into it, without moving the page.
   const row = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -85,7 +113,7 @@ export function Catalog({ count }: { count: number }) {
                   ) : null}
                 </p>
               </div>
-              <div className="cat-stage">
+              <div ref={stage} className="cat-stage" data-clipped={clipped ? "" : undefined}>
                 {entry ? (
                   <Live key={entry.id} source={entry.example} className="cat-live" />
                 ) : (

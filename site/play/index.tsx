@@ -9,7 +9,7 @@ import { FAMILIES } from "../docs/entries";
 import { Editor, type EditorApi } from "../editor";
 import { ESTIMATE, OPEN_SAMPLES, STRIP_SAMPLE } from "../examples";
 import { useCard } from "../live";
-import { shareLink, type Surface } from "../route";
+import { followSurface, shareLink, surfaceId, type Surface } from "../route";
 import { copyText, store } from "../share";
 import { OpenPreview, StripPreview } from "../surfaces";
 import { toast } from "../toast";
@@ -34,7 +34,8 @@ const KIND_LABEL: Record<Kind, string> = { card: "Iris markup", strip: "A reply'
 
 /** Drops the link's code from the address, and tells the router, which replaceState doesn't. */
 function leaveLink() {
-  history.replaceState(null, "", "#/play");
+  // The entry keeps its state: the site's scroll memory lives there (site/scroll-memory.ts).
+  history.replaceState(history.state, "", "#/play");
   dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
@@ -194,17 +195,30 @@ export default function Playground({ shared, badLink, surface = null }: { shared
     if (editor.current) editor.current.replaceAll(text);
     else setSource(text);
   };
-  // A strip or file link opened while the page is open: the editor takes its text.
-  // The route is read on every render, so the link is compared by its text, not its object.
-  const surfaceText = surface ? (surface.kind === "strip" ? surface.text : surface.path) : null;
-  const surfaceKind = surface?.kind ?? null;
-  const lastSurface = useRef(surfaceText);
+  // The strip or file link the editor last took. The route is read on every render, so links compare by
+  // what they open (surfaceId), not by their object.
+  const linkId = surfaceId(surface);
+  const held = useRef(linkId);
+  // The person replaced what the editor holds (an example, starting over). A strip or file link in the
+  // address no longer says what is on screen, so it leaves, and opening the same link again reads it again.
+  const take = (text: string, next: Kind = "card") => {
+    replace(text, next);
+    held.current = null;
+    if (linkId) leaveLink();
+  };
+  // The address changed under the open page: a strip or file link fills the editor, and a link that left
+  // the address while still on screen (Playground in the nav, Back) gives the card draft back.
   useEffect(() => {
-    if (surfaceText === null || surfaceKind === null || surfaceText === lastSurface.current) return;
-    lastSurface.current = surfaceText;
-    replace(surfaceText, surfaceKind);
-    setView("preview");
-  }, [surfaceText, surfaceKind]);
+    const step = followSurface(held.current, surface, shared !== null);
+    held.current = step.held;
+    if (step.action === "show" && surface) {
+      replace(surface.kind === "strip" ? surface.text : surface.path, surface.kind);
+      setView("preview");
+    } else if (step.action === "draft") {
+      replace(store.get("session", DRAFT) ?? ESTIMATE);
+      setView("edit");
+    }
+  }, [linkId, shared]);
   const tooLong = source.length > MAX_LINK_SOURCE;
   const share = () => {
     const link = shareLink(`${location.origin}${location.pathname}`, source, kind === "card" ? "c" : kind);
@@ -231,10 +245,10 @@ export default function Playground({ shared, badLink, surface = null }: { shared
 
       <section className="play-pane play-edit" aria-label="Markup">
         <div className="play-bar">
-          <Examples onPick={replace} />
+          <Examples onPick={take} />
           <span className="play-kind">{KIND_LABEL[kind]}</span>
           <span className="play-spacer" />
-          <button type="button" className="btn btn-ghost btn-icon" onClick={() => replace(ESTIMATE)} aria-label="Start over with the starter card" title="Start over (Cmd+Z undoes it)">
+          <button type="button" className="btn btn-ghost btn-icon" onClick={() => take(ESTIMATE)} aria-label="Start over with the starter card" title="Start over (Cmd+Z undoes it)">
             <RotateCcw size={14} aria-hidden="true" />
           </button>
           <button type="button" className="btn btn-ghost btn-icon" onClick={() => void copyText(source, "Markup copied.").then((ok) => ok && setCopied("markup"))} aria-label="Copy the markup" title="Copy the markup">
@@ -323,7 +337,7 @@ export default function Playground({ shared, badLink, surface = null }: { shared
             <div className="play-note">
               <h2>Nothing to draw yet</h2>
               <p>Type markup on the left, or load one of the {CARD_COUNT} examples.</p>
-              <button type="button" className="btn" onClick={() => replace(ESTIMATE)}>
+              <button type="button" className="btn" onClick={() => take(ESTIMATE)}>
                 Load the starter card
               </button>
             </div>

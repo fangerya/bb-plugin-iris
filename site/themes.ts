@@ -26,9 +26,13 @@ export const LANDING_THEME: ThemeName = "Iris Dark";
 
 export const isTheme = (name: string | null | undefined): name is ThemeName => Boolean(name) && Object.hasOwn(THEMES, name as string);
 
-/** The theme a first visit gets on the components and playground pages: the site's own, light or dark by the system. */
+/**
+ * The theme a first visit gets on the components and playground pages: the site's own dark one, the same
+ * as the front page, whatever the system prefers. A visitor coming from the dark front page should not land
+ * on a white page; the theme they pick is theirs from then on (site/app.tsx saves it).
+ */
 export function defaultTheme(): ThemeName {
-  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: light)").matches ? "Iris Light" : "Iris Dark";
+  return LANDING_THEME;
 }
 
 /** Puts a theme on the page: its CSS, light or dark, and its name for the site's own tokens. */
