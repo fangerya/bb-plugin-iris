@@ -1,90 +1,72 @@
-// Writes the README's component atlas from the catalog: every component as a real
-// screenshot (docs/atlas/{dark,light}/<Name>.webp, made by scripts/capture-atlas.mjs),
-// grouped by family, each linking to its live page in the playground.
+// Writes the README's component atlas from the catalog, between the atlas:start and atlas:end
+// markers: the contact sheet, the count, and one collapsed family after another. Every component
+// is a picture of the real card (docs/atlas/{dark,light}/<Name>.webp, made by
+// scripts/capture-readme.mjs) that links to its live page on the website.
 //   npx tsx scripts/readme-atlas.ts
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG, GROUPS } from "../core/catalog";
+import { OVERVIEW } from "./readme-scenes";
+import { firstSentence } from "./readme-text";
+
+export { firstSentence };
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PLAYGROUND = "https://vburojevic.github.io/bb-plugin-iris/";
-const COLUMNS = 3;
-/** Shown open at the top: the most telling cards, each with the moment it is for. */
-const HIGHLIGHTS: [string, string][] = [
-  ["Acceptance", "Proof it's done"],
-  ["Decision", "A decision to make"],
-  ["Chart", "Data to read"],
-  ["Tests", "A test run"],
-  ["PullRequest", "Where the PR stands"],
-  ["Plan", "A plan to approve"],
-  ["Forecast", "When it will land"],
-  ["Budget", "Spend against a limit"],
-  ["CompareGrid", "What changed on screen"],
-];
+const SITE = "https://vburojevic.github.io/bb-plugin-iris/";
+/** A tile's width on the page. Two fit GitHub's 830 px column side by side; one fills a phone. */
+const TILE = 412;
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-/**
- * The summary's first sentence; a long one ends at its first semicolon. Only punctuation outside
- * parentheses counts, so "(CSV, JSON, SQL; 10,000+ rows)" and "(, and . keys)" stay whole. A colon
- * stays, so "A test run: counts, failures first" keeps what follows it.
- */
-export function firstSentence(s: string): string {
-  let depth = 0;
-  let end = s.length;
-  let semicolon = -1;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (c === "(") depth++;
-    else if (c === ")") depth = Math.max(0, depth - 1);
-    else if (depth === 0 && c === ";" && semicolon < 0) semicolon = i;
-    else if (depth === 0 && c === "." && (i + 1 === s.length || /\s/.test(s[i + 1]))) {
-      end = i + 1;
-      break;
-    }
-  }
-  const out = s.slice(0, end);
-  return out.length > 150 && semicolon >= 0 && semicolon < end ? `${s.slice(0, semicolon)}.` : out;
-}
+const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join(""));
 
-function tile(name: string, moment?: string): string {
+function tile(name: string): string {
   const c = CATALOG.find((x) => x.name === name);
-  if (!c || !existsSync(join(root, "docs", "atlas", "dark", `${name}.webp`))) return "<td></td>";
-  const href = `${PLAYGROUND}#/${name}`;
-  const summary = escape(firstSentence(c.summary));
-  const picture = `<a href="${href}"><picture><source media="(prefers-color-scheme: light)" srcset="docs/atlas/light/${name}.webp"><img src="docs/atlas/dark/${name}.webp" alt="${escape(name)}: ${summary}" width="100%"></picture></a>`;
-  const caption = moment ? `<b>${escape(moment)}</b><br><sub><a href="${href}"><code>${name}</code></a> ${summary}</sub>` : `<a href="${href}"><b>${name}</b></a><br><sub>${summary}</sub>`;
-  return `<td width="${Math.floor(100 / COLUMNS)}%" valign="top">${picture}<br>${caption}</td>`;
+  if (!c) throw new Error(`no component ${name}`);
+  const alt = escape(`${name}: ${firstSentence(c.summary)}`);
+  return `<a href="${SITE}#/${name}"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/atlas/dark/${name}.webp"><img src="docs/atlas/light/${name}.webp" width="${TILE}" alt="${alt}"></picture></a>`;
 }
 
-function grid(names: (string | [string, string])[]): string {
-  const rows: string[] = [];
-  for (let i = 0; i < names.length; i += COLUMNS) {
-    const cells = names.slice(i, i + COLUMNS).map((n) => (typeof n === "string" ? tile(n) : tile(n[0], n[1])));
-    while (cells.length < COLUMNS) cells.push("<td></td>");
-    rows.push(`<tr>${cells.join("")}</tr>`);
-  }
-  return `<table>\n${rows.join("\n")}\n</table>`;
+/** The contact sheet: wide on a desktop, its phone cut on a narrow screen, light or dark with the page. */
+function sheet(): string {
+  const alt = escape(`Twelve of the components, each drawn small over its name: ${list(OVERVIEW)}.`);
+  return [
+    "<p>",
+    `<a href="${SITE}#/components">`,
+    "<picture>",
+    '<source media="(min-width: 601px) and (prefers-color-scheme: dark)" srcset="docs/readme/atlas-dark.webp">',
+    '<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/atlas-phone-dark.webp">',
+    '<source media="(max-width: 600px)" srcset="docs/readme/atlas-phone-light.webp">',
+    `<img src="docs/readme/atlas-light.webp" width="100%" alt="${alt}">`,
+    "</picture>",
+    "</a>",
+    "</p>",
+  ].join("\n");
 }
 
+// A family's tiles sit on one line with nothing between them. A space would cost the row a few
+// pixels it doesn't have, and GitHub turns a line break inside a paragraph into a hard break in
+// some views, which would stack the tiles one per row. Each picture carries its own margin.
 function writeAtlas() {
+  const missing = CATALOG.flatMap((c) => ["dark", "light"].filter((t) => !existsSync(join(root, "docs", "atlas", t, `${c.name}.webp`))).map((t) => `docs/atlas/${t}/${c.name}.webp`));
+  if (missing.length) throw new Error(`no tile for ${missing.join(", ")}: run node scripts/capture-readme.mjs --only tiles`);
+  const families = GROUPS.map((g) => ({ name: g as string, names: CATALOG.filter((c) => c.group === g).map((c) => c.name) })).filter((f) => f.names.length);
   const parts: string[] = [];
-  parts.push(`### The right card for the moment\n\n${grid(HIGHLIGHTS)}\n`);
-  parts.push(`### Every component, by family\n\nOpen a family to see each card as it renders in bb. Every picture links to its live page in the [playground](${PLAYGROUND}), with its code and every prop.\n`);
-  for (const g of GROUPS) {
-    const names = CATALOG.filter((c) => c.group === g).map((c) => c.name);
-    if (!names.length) continue;
-    parts.push(`<details>\n<summary><b>${g}</b> · ${names.length} ${names.length === 1 ? "component" : "components"}: ${names.join(", ")}</summary>\n<br>\n\n${grid(names)}\n\n</details>\n`);
-}
+  parts.push(sheet());
+  parts.push(
+    `**${CATALOG.length} components.** They come in ${families.length} families. Open a family to see each card as it renders in bb. A picture opens the component's [live page](${SITE}#/components), with its code and every prop.`,
+  );
+  for (const f of families) {
+    parts.push(`<details>\n<summary><b>${f.name}</b> · ${f.names.length} ${f.names.length === 1 ? "component" : "components"}: ${f.names.join(", ")}</summary>\n<br>\n\n${f.names.map(tile).join("")}\n\n</details>`);
+  }
 
-const atlas = parts.join("\n");
-const readmePath = join(root, "README.md");
-const readme = readFileSync(readmePath, "utf8");
-const start = "<!-- atlas:start -->";
-const end = "<!-- atlas:end -->";
-if (!readme.includes(start) || !readme.includes(end)) throw new Error("README.md has no atlas markers");
-writeFileSync(readmePath, `${readme.slice(0, readme.indexOf(start) + start.length)}\n\n${atlas}\n${readme.slice(readme.indexOf(end))}`);
-console.log(`atlas: ${CATALOG.length} components in ${GROUPS.length} groups`);
+  const readmePath = join(root, "README.md");
+  const readme = readFileSync(readmePath, "utf8");
+  const start = "<!-- atlas:start -->";
+  const end = "<!-- atlas:end -->";
+  if (!readme.includes(start) || !readme.includes(end)) throw new Error("README.md has no atlas markers");
+  writeFileSync(readmePath, `${readme.slice(0, readme.indexOf(start) + start.length)}\n\n${parts.join("\n\n")}\n\n${readme.slice(readme.indexOf(end))}`);
+  console.log(`atlas: ${CATALOG.length} components in ${families.length} families`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) writeAtlas();
