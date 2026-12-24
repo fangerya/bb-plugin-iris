@@ -1,0 +1,170 @@
+/* The README's picture stage (scripts/readme-stage.tsx). The --site-* tokens and the fonts come from
+   the website's own stylesheet, read at capture time, so these pictures follow the site's look.
+   What is set here is only what the site hard-codes for its dark front page, given a light pair. */
+
+:root[data-shade="dark"] {
+  --rs-win: #0a0b0c;
+  --rs-glow: rgb(255 255 255 / 0.03);
+  --rs-main-a: #101112;
+  --rs-main-b: #0d0e0f;
+  --rs-edge: rgb(255 255 255 / 0.08);
+  --rs-edge-soft: rgb(255 255 255 / 0.06);
+  --rs-hi: rgb(255 255 255 / 0.06);
+  --rs-ask: rgb(255 255 255 / 0.045);
+  --rs-sel: rgb(255 255 255 / 0.065);
+  --rs-ground: #08090a;
+  /* A hairline as a solid color, so a picture reads the same on any page behind it. */
+  --rs-rule: #1d1e20;
+}
+:root[data-shade="light"] {
+  --rs-win: #f4f4f5;
+  --rs-glow: transparent;
+  --rs-main-a: #ffffff;
+  --rs-main-b: #ffffff;
+  --rs-edge: rgb(0 0 0 / 0.11);
+  --rs-edge-soft: rgb(0 0 0 / 0.08);
+  --rs-hi: rgb(255 255 255 / 0.9);
+  --rs-ask: rgb(0 0 0 / 0.045);
+  --rs-sel: rgb(0 0 0 / 0.06);
+  --rs-ground: #ffffff;
+  --rs-rule: #e4e4e6;
+}
+
+html, body { margin: 0; background: transparent !important; }
+body { min-height: 0; overflow: hidden; }
+#root { display: block; padding: 0; }
+#shot { position: relative; display: inline-block; vertical-align: top; font-family: var(--site-font); font-feature-settings: "cv01", "ss03"; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; color: var(--site-t1); font-size: 13px; line-height: 20px; }
+#shot p { margin: 0; }
+#shot [data-iris-root] { margin-block: 0; }
+/* Nothing on the stage moves between two pictures of the same state: every animation runs once, at once. */
+#shot *, #shot *::before, #shot *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; transition-delay: 0s !important; caret-color: transparent !important; }
+
+/* ------------------------------------------------------------------ the bb window */
+.rs-win { position: relative; display: block; border-radius: 16px; background: radial-gradient(90% 50% at 50% 0%, var(--rs-glow), transparent 70%), var(--rs-win); box-shadow: inset 0 0 0 1px var(--rs-edge), inset 0 1px 0 0 var(--rs-hi); overflow: hidden; }
+.rs-win[data-side] { display: grid; grid-template-columns: 262px minmax(0, 1fr); }
+/* Without a sidebar the conversation fills the window and would cover its edge, so the edge is drawn over it. */
+.rs-win:not([data-side])::after { content: ""; position: absolute; z-index: 5; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--rs-edge), inset 0 1px 0 0 var(--rs-hi); pointer-events: none; }
+
+/* The conversation sets the window's height; the sidebar runs out under it. */
+.rs-side { display: flex; flex-direction: column; min-width: 0; height: 0; min-height: 100%; overflow: hidden; padding: 14px 8px 0 14px; }
+.rs-project { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 6px; color: var(--site-t1); font-weight: 510; }
+.rs-project > svg { color: var(--site-t4); }
+.rs-project-mark { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; font-size: 11px; font-weight: 590; color: var(--site-on-btn); background: var(--site-t3); }
+.rs-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-new { display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; border-radius: 999px; color: var(--site-t3); box-shadow: inset 0 0 0 1px var(--rs-edge); }
+.rs-label { margin: 20px 0 6px !important; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 510; color: var(--site-t3); }
+.rs-label span { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.rs-threads { display: flex; flex-direction: column; gap: 1px; }
+.rs-thread { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--site-t3); }
+.rs-thread[data-on] { color: var(--site-t1); background: var(--rs-sel); }
+.rs-thread-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-thread-age { flex-shrink: 0; font-size: 12px; color: var(--site-t3); font-variant-numeric: tabular-nums; }
+.rs-dot { position: relative; flex-shrink: 0; width: 8px; height: 8px; border-radius: 999px; background: var(--site-t4); }
+.rs-dot[data-state="working"] { background: var(--file-accent, #9a9ff9); }
+.rs-dot[data-state="waiting"] { background: var(--warning, #e9a23b); }
+.rs-dot[data-state="done"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--site-t4); }
+.rs-pin { min-width: 0; padding: 2px 2px 0 6px; font-size: 13px; }
+
+.rs-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: linear-gradient(180deg, var(--rs-main-a), var(--rs-main-b) 320px); }
+.rs-win[data-side] .rs-main { margin: 8px 8px 0 0; border-radius: 12px 12px 0 0; box-shadow: inset 0 0 0 1px var(--rs-edge-soft), inset 0 1px 0 0 var(--rs-hi); }
+.rs-head { display: flex; flex-shrink: 0; align-items: center; gap: 12px; height: 46px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--rs-edge-soft); }
+.rs-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 510; color: var(--site-t1); }
+.rs-branch { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-family: var(--site-mono); font-feature-settings: normal; font-size: 11.5px; color: var(--site-t3); box-shadow: inset 0 0 0 1px var(--rs-edge); }
+.rs-convo { display: flex; flex-direction: column; width: 100%; max-width: 720px; margin: 0 auto; padding: 20px 24px 16px; font-size: 15px; line-height: 24px; }
+.rs-ask { align-self: flex-end; max-width: min(540px, 88%); padding: 9px 14px; border-radius: 14px; color: var(--site-t2); background: var(--rs-ask); box-shadow: inset 0 0 0 1px var(--rs-edge-soft); text-wrap: pretty; }
+.rs-reply { margin-top: 16px !important; color: var(--site-t1); text-wrap: pretty; }
+.rs-reply span { opacity: 0; }
+.rs-reply span[data-in] { opacity: 1; }
+.rs-hero .rs-reply { opacity: 1; }
+.rs-card { margin-top: 12px; min-width: 0; }
+.rs-composer { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; width: calc(100% - 48px); max-width: 672px; height: 48px; margin: 4px auto 0; padding: 0 10px 0 18px; border-radius: 16px; font-size: 14px; color: var(--site-t3); background: var(--rs-ask); box-shadow: inset 0 0 0 1px var(--rs-edge); }
+.rs-send { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; color: var(--site-t3); background: var(--rs-sel); }
+
+/* ------------------------------------------------------------------ hero */
+.rs-hero[data-layout="wide"] { width: 1000px; }
+.rs-hero[data-layout="phone"] { width: 430px; }
+/* The window runs out of the picture: its last rows, the composer, fade into whatever page the picture sits on. */
+.rs-hero .rs-win { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 82px), transparent calc(100% - 6px)); mask-image: linear-gradient(to bottom, #000 calc(100% - 82px), transparent calc(100% - 6px)); border-radius: 16px 16px 0 0; }
+.rs-hero .rs-composer { margin-bottom: 26px; }
+/* The sidebar runs out sooner, before the pinned card's rows of threads, which are too narrow to read here. */
+.rs-hero .rs-side { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 150px), transparent calc(100% - 92px)); mask-image: linear-gradient(to bottom, #000 calc(100% - 150px), transparent calc(100% - 92px)); }
+.rs-hero[data-layout="phone"] .rs-win { border-radius: 14px 14px 0 0; }
+.rs-hero[data-layout="phone"] .rs-convo { padding: 16px 16px 12px; }
+.rs-hero[data-layout="phone"] .rs-composer { width: calc(100% - 32px); }
+.rs-hero[data-layout="phone"] .rs-ask { max-width: 92%; }
+.rs-tabs { display: flex; gap: 4px; padding: 10px 10px 2px; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+.rs-tab { display: inline-flex; flex-shrink: 0; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px; font-size: 13px; color: var(--site-t3); white-space: nowrap; }
+.rs-tab[data-on] { color: var(--site-t1); background: var(--rs-sel); box-shadow: inset 0 0 0 1px var(--rs-edge-soft); }
+
+/* ------------------------------------------------------------------ a reply becomes a card */
+.rs-how { width: 560px; }
+.rs-how .rs-win { height: 418px; }
+.rs-how .rs-main { height: 100%; }
+.rs-how .rs-convo { padding: 18px 20px 20px; }
+.rs-pointer { position: absolute; z-index: 50; margin: -2px 0 0 -3px; pointer-events: none; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35)); }
+.rs-pointer[data-down] { transform: scale(0.9); transform-origin: 3px 2px; }
+
+/* ------------------------------------------------------------------ chapter grids
+   One bordered container split by hairlines; each cell is a caption and a real card that runs out of it. */
+.rs-grid { display: grid; overflow: hidden; border-radius: 14px; background: var(--rs-rule); gap: 1px; padding: 1px; }
+.rs-grid[data-layout="wide"] { width: 830px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rs-grid[data-layout="phone"] { width: 430px; grid-template-columns: minmax(0, 1fr); }
+.rs-cell { display: flex; flex-direction: column; min-width: 0; height: 328px; padding: 20px 20px 0; background: var(--rs-ground); overflow: hidden; }
+.rs-grid[data-layout="phone"] .rs-cell { height: 318px; padding: 18px 16px 0; }
+.rs-cap { flex-shrink: 0; min-height: 40px; font-size: 14px; line-height: 20px; letter-spacing: -0.006em; color: var(--site-t3); text-wrap: pretty; }
+.rs-cap b { font-weight: 510; color: var(--site-t1); }
+/* One column: a one-line caption needs no second line held for its neighbor. */
+.rs-grid[data-layout="phone"] .rs-cap { min-height: 0; }
+.rs-frag { flex: 1; min-height: 0; margin-top: 14px; overflow: hidden; font-size: 13px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent calc(100% - 2px)); mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent calc(100% - 2px)); }
+.rs-cell:nth-child(1) { border-top-left-radius: 13px; }
+.rs-grid[data-layout="wide"] .rs-cell:nth-child(2) { border-top-right-radius: 13px; }
+.rs-grid[data-layout="wide"] .rs-cell:nth-last-child(2) { border-bottom-left-radius: 13px; }
+.rs-cell:last-child { border-bottom-right-radius: 13px; }
+.rs-grid[data-layout="phone"] .rs-cell:nth-child(1) { border-top-right-radius: 13px; }
+.rs-grid[data-layout="phone"] .rs-cell:last-child { border-bottom-left-radius: 13px; }
+
+/* ------------------------------------------------------------------ one component, for the atlas
+   A tile is 412 px across with 6 px of nothing around it, so two sit side by side in GitHub's 830 px
+   column with a gap between them, and one fills a phone. The card is on top; its name and what it is
+   for are underneath. */
+.rs-tile { width: 412px; padding: 6px; }
+.rs-tile-plain { width: 400px; background: var(--rs-ground); }
+.rs-tile-box { position: relative; border-radius: 10px; background: var(--rs-ground); overflow: hidden; }
+.rs-tile-box::after { content: ""; position: absolute; inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rs-rule); pointer-events: none; }
+.rs-tile-stage { position: relative; display: flex; height: 264px; padding: 0 14px; overflow: hidden; }
+.rs-tile-in { width: 100%; min-width: 0; margin: auto 0; padding: 14px 0; }
+/* A card taller than its stage starts at the top and fades out at the bottom. */
+.rs-tile-stage[data-tall] .rs-tile-in { margin: 0; }
+.rs-tile-stage[data-tall]::before { content: ""; position: absolute; z-index: 1; inset: auto 0 0 0; height: 64px; background: linear-gradient(to bottom, transparent, var(--rs-ground) 88%); pointer-events: none; }
+.rs-tile-stage[data-wide]::after { content: ""; position: absolute; z-index: 1; inset: 0 0 0 auto; width: 56px; background: linear-gradient(to right, transparent, var(--rs-ground) 82%); pointer-events: none; }
+.rs-tile-cap { height: 76px; padding: 10px 14px 0; border-top: 1px solid var(--rs-rule); }
+.rs-tile-name { font-size: 13px; line-height: 18px; font-weight: 510; letter-spacing: -0.003em; color: var(--site-t1); }
+.rs-tile-sum code { font-family: var(--site-mono); font-size: 0.94em; }
+.rs-tile-sum { display: -webkit-box; margin-top: 2px !important; overflow: hidden; font-size: 12.5px; line-height: 17px; color: var(--site-t3); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* ------------------------------------------------------------------ one card alone, for the themes strip */
+.rs-solo { width: 248px; padding: 0; }
+
+/* ------------------------------------------------------------------ pictures laid out */
+.rs-strip { display: grid; overflow: hidden; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.28); }
+.rs-strip[data-layout="wide"] { width: 830px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rs-strip[data-layout="phone"] { width: 430px; grid-template-columns: minmax(0, 1fr); }
+.rs-strip-cell { display: flex; flex-direction: column; align-items: center; padding: 22px 14px 14px; }
+.rs-strip-cell img { display: block; width: 248px; height: auto; }
+.rs-strip-cell p { margin-top: 14px !important; font-size: 12px; line-height: 16px; font-weight: 510; opacity: 0.62; }
+.rs-strip { position: relative; }
+.rs-strip::after { content: ""; position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.28); pointer-events: none; }
+
+/* The contact sheet: a few components' cards, small, each over its name. */
+.rs-sheet { display: grid; gap: 1px; padding: 1px; overflow: hidden; border-radius: 14px; background: var(--rs-rule); }
+.rs-sheet[data-layout="wide"] { width: 830px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rs-sheet[data-layout="phone"] { width: 430px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rs-sheet-cell { min-width: 0; background: var(--rs-ground); overflow: hidden; }
+.rs-sheet-thumb img { display: block; width: 100%; height: auto; }
+.rs-sheet-cell p { padding: 0 12px 10px; font-size: 12px; line-height: 16px; font-weight: 510; color: var(--site-t2); }
+.rs-sheet-cell:nth-child(1) { border-top-left-radius: 13px; }
+.rs-sheet-cell:last-child { border-bottom-right-radius: 13px; }
+.rs-sheet[data-layout="wide"] .rs-sheet-cell:nth-child(4) { border-top-right-radius: 13px; }
+.rs-sheet[data-layout="wide"] .rs-sheet-cell:nth-last-child(4) { border-bottom-left-radius: 13px; }
+.rs-sheet[data-layout="phone"] .rs-sheet-cell:nth-child(2) { border-top-right-radius: 13px; }
+.rs-sheet[data-layout="phone"] .rs-sheet-cell:nth-last-child(2) { border-bottom-left-radius: 13px; }
