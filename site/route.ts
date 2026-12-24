@@ -44,6 +44,8 @@ export function routeTitle(route: Route): string {
   if (route.page === "home") return SITE_TITLE;
   if (route.page === "play") return "Playground | Iris";
   if (!route.name) return "Components | Iris";
+  // #/components/family-Charts is the index, opened at one family.
+  if (/^family-/i.test(route.name)) return `${route.name.slice(7, 67)} | Iris components`;
   return `${route.name.replace(/^react-/i, "").slice(0, 60)} | Iris components`;
 }
 

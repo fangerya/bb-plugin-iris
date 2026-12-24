@@ -8,7 +8,7 @@ export const CHART = `<Card title="Bundle size" subtitle="app.js after gzip, las
   <Chart type="line" height={210} data={[
     { build: 212, size: 412000 }, { build: 213, size: 418000 }, { build: 214, size: 431000 }, { build: 215, size: 436000 },
     { build: 216, size: 298000 }, { build: 217, size: 301000 }, { build: 218, size: 296000 }, { build: 219, size: 288000 },
-  ]} x="build" y="size" format="bytes" yMin={240000} yMax={480000} annotations={[{ x: 216, label: "Charts load on demand" }]} />
+  ]} x="build" y="size" format="bytes" yMin={240000} yMax={480000} annotations={[{ x: 216, label: "Charts split out" }]} />
 </Card>`;
 
 export const ACCEPTANCE = `<Card title="Offline mode" icon="badge-check">

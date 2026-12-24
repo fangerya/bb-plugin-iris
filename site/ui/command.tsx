@@ -4,8 +4,26 @@ import { SearchIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/site/lib/utils";
 
+/**
+ * Ranks an item for what was typed: its name first (from the start, then anywhere), then the other
+ * words it answers to. cmdk's own filter matches letters scattered through a word, which fills a
+ * list of component names with noise.
+ */
+function rank(value: string, search: string, keywords: string[] = []): number {
+  const q = search.trim().toLowerCase();
+  if (!q) return 1;
+  const name = value.toLowerCase();
+  if (name.startsWith(q)) return 1;
+  if (name.includes(q)) return 0.8;
+  const words = keywords.map((k) => k.toLowerCase());
+  if (words.some((w) => w.startsWith(q))) return 0.6;
+  if (words.some((w) => w.includes(q))) return 0.5;
+  const parts = q.split(/\s+/);
+  return parts.length > 1 && parts.every((part) => name.includes(part) || words.some((w) => w.includes(part))) ? 0.4 : 0;
+}
+
 function Command({ className, ...props }: ComponentProps<typeof CommandPrimitive>) {
-  return <CommandPrimitive data-slot="command" className={cn("ui-command", className)} {...props} />;
+  return <CommandPrimitive data-slot="command" filter={rank} className={cn("ui-command", className)} {...props} />;
 }
 
 function CommandInput({ className, end, ...props }: ComponentProps<typeof CommandPrimitive.Input> & { end?: ReactNode }) {

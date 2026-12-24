@@ -55,6 +55,8 @@ async function sampleDataUrl(path: string): Promise<string> {
 // The playground's stand-ins for a thread's files: screenshots a reply links (samples/strip/) and
 // files opened with Iris (samples/open/), by the path a reply or a file tab names.
 const OPEN_FIXTURES = new Set(["test-runs.csv", "events.jsonl", "page-load.har", "server.cpuprofile", "lcov.info", "settings.json", "release.iris"]);
+/** The screenshots in samples/strip/. Listed, so a path the site doesn't have is never requested. */
+const STRIP_FIXTURES = new Set(["shots/dashboard.webp", "shots/empty-state.webp", "shots/inbox-phone.webp", "shots/settings-after.webp", "shots/settings-before.webp"]);
 /** A file this big is only pretended: its size shows the viewer's too-large message. */
 const LARGE_FIXTURE = "large-export.csv";
 const LARGE_BYTES = 9_400_000;
@@ -96,7 +98,7 @@ async function call(name: string, input: Record<string, unknown>): Promise<unkno
     case "load_image": {
       // A linked screenshot the playground has; any other image reads the bundled sample screen.
       const fx = fixtureUrl(String(input.path ?? ""));
-      if (fx?.includes("samples/strip/") && (await fetch(fx, { method: "HEAD" })).ok) return { ok: true, dataUrl: await sampleDataUrl(fx) };
+      if (fx?.includes("samples/strip/") && STRIP_FIXTURES.has(decodeURIComponent(fx.split("samples/strip/")[1] ?? ""))) return { ok: true, dataUrl: await sampleDataUrl(fx) };
       return { ok: true, dataUrl: await sampleDataUrl("samples/screen.webp") };
     }
     case "load_file": {
@@ -116,7 +118,9 @@ async function call(name: string, input: Record<string, unknown>): Promise<unkno
       const name = p.split("/").pop() ?? "";
       if (name === LARGE_FIXTURE) return { ok: true, url: `data:text/csv;base64,${"A".repeat(Math.ceil((LARGE_BYTES * 4) / 3))}`, via: "data", expiresAtMs: null, name };
       const url = fixtureUrl(p);
-      if (url && (await fetch(url, { method: "HEAD" })).ok) return { ok: true, url, via: "stream", expiresAtMs: null, name };
+      // Only a file the site has is offered: asking the server for a missing one would log an error.
+      const has = url !== null && (!url.includes("samples/strip/") || STRIP_FIXTURES.has(decodeURIComponent(url.split("samples/strip/")[1] ?? "")));
+      if (url && has) return { ok: true, url, via: "stream", expiresAtMs: null, name };
       return { ok: false, error: url ? "file not found" : "files load inside a bb thread" };
     }
     case "load_model":

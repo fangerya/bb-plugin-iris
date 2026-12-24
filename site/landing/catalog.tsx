@@ -2,7 +2,7 @@
 // component drawn live beside it. Names and counts are in the page from the start; summaries and
 // examples load with the catalog when the section comes near the screen.
 import { ArrowUpRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Entry } from "../docs/entries";
 import { Live, useNear } from "../live";
 import { rovingKeys } from "../roving";
@@ -32,6 +32,14 @@ export function Catalog({ count }: { count: number }) {
     setFamily(k);
     setAt(0);
   };
+  // On a phone the families are one scrolling row: the picked one is brought into it, without moving the page.
+  const row = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = row.current;
+    const chip = el?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!el || !chip || el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft = chip.offsetLeft - el.offsetLeft - 16;
+  }, [family]);
   return (
     <section className="sec" aria-labelledby="catalog-title">
       <div className="wrap">
@@ -44,7 +52,7 @@ export function Catalog({ count }: { count: number }) {
           </a>
         </div>
         <div ref={ref} className="frame cat">
-          <div className="cat-families" role="radiogroup" aria-label="Family" onKeyDown={rovingKeys(family, families.length, pick)}>
+          <div ref={row} className="cat-families" role="radiogroup" aria-label="Family" onKeyDown={rovingKeys(family, families.length, pick)}>
             {families.map(([f, list], k) => (
               <button key={f} type="button" role="radio" aria-checked={k === family} tabIndex={k === family ? 0 : -1} className="cat-family" onClick={() => pick(k)}>
                 {f}

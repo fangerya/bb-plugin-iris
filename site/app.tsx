@@ -129,7 +129,7 @@ export function App({ initialHash = "" }: { initialHash?: string }) {
             <Landing />
           ) : (
             <PageLoad page={route.page}>
-              <Suspense fallback={<div className="page-loading" aria-busy="true" />}>{route.page === "play" ? <Playground shared={route.shared} badLink={route.badLink} surface={route.surface ?? null} theme={theme} setTheme={setTheme} /> : <Docs name={route.name} />}</Suspense>
+              <Suspense fallback={<div className="page-loading" aria-busy="true" />}>{route.page === "play" ? <Playground shared={route.shared} badLink={route.badLink} surface={route.surface ?? null} /> : <Docs name={route.name} />}</Suspense>
             </PageLoad>
           )}
         </main>

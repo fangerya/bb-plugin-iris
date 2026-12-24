@@ -64,10 +64,16 @@ export function findEntry(id: string): Entry | null {
 
 export const FAMILIES: { name: string; entries: Entry[] }[] = [...GROUPS, REACT_FAMILY].map((name) => ({ name, entries: ENTRIES.filter((e) => e.family === name) })).filter((f) => f.entries.length);
 
-/** A summary's first sentence, for a list row. */
+/** A summary's opening clause, for a list row: up to the first full stop, colon or semicolon outside parentheses. */
 export function firstSentence(text: string): string {
-  const end = text.search(/[.:;](\s|$)/);
-  return end < 0 ? text : text.slice(0, end);
+  let depth = 0;
+  for (let k = 0; k < text.length; k++) {
+    const c = text[k];
+    if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && (c === "." || c === ":" || c === ";") && (k === text.length - 1 || /\s/.test(text[k + 1]))) return text.slice(0, k);
+  }
+  return text;
 }
 
 export function matches(e: Entry, query: string): boolean {

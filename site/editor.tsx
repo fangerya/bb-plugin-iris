@@ -47,6 +47,8 @@ const PAD = 16;
 export type EditorApi = {
   /** Replaces all of the text as one edit the person can undo with Cmd+Z. */
   replaceAll: (text: string) => void;
+  /** Puts the cursor at a line and column (both from 1) and brings the line into view. */
+  goTo: (line: number, col: number) => void;
 };
 
 /** Replaces the selected range with text through the browser's own editing, so Cmd+Z undoes it. */
@@ -73,6 +75,16 @@ export function Editor({ value, onChange, label, api, hint, mark = null, onLine 
         if (!a || !insert(a, 0, a.value.length, text)) onChange(text);
         a?.setSelectionRange(0, 0);
         if (a) a.scrollTop = 0;
+      },
+      goTo: (line: number, col: number) => {
+        const a = area.current;
+        if (!a) return;
+        const rows = a.value.split("\n");
+        const row = Math.min(Math.max(line, 1), rows.length) - 1;
+        const at = rows.slice(0, row).reduce((n, r) => n + r.length + 1, 0) + Math.min(Math.max(col, 1) - 1, rows[row].length);
+        a.focus();
+        a.setSelectionRange(at, at);
+        a.scrollTop = Math.max(0, PAD + row * LINE - a.clientHeight / 2);
       },
     }),
     [onChange],

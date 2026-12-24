@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { encode, MAX_LINK_SOURCE } from "../shared/playground";
 import { INSTALL } from "../site/share";
 import { firstSentence } from "../scripts/readme-atlas";
+import { CATALOG } from "../core/catalog";
+import { KIT } from "../core/react-kit";
+import { ENTRIES, FAMILIES, findEntry, firstSentence as opening, matches } from "../site/docs/entries";
 import { parseRoute, routeTitle, shareLink, SITE_TITLE, stepIndex } from "../site/route";
 
 // scripts/build-site.mjs defines the version at build time; the site's SDK stand-in reads it.
@@ -33,6 +36,45 @@ describe("site routes", () => {
     expect(routeTitle({ page: "components", name: "Chart" })).toBe("Chart | Iris components");
     expect(routeTitle({ page: "components", name: "react-Button" })).toBe("Button | Iris components");
     expect(routeTitle({ page: "components", name: "x".repeat(500) }).length).toBeLessThan(80);
+    // The index, opened at one family.
+    expect(parseRoute("#/components/family-Charts")).toEqual({ page: "components", name: "family-Charts" });
+    expect(routeTitle({ page: "components", name: "family-Charts" })).toBe("Charts | Iris components");
+  });
+});
+
+describe("site components browser", () => {
+  it("has one page per component and per React kit part, each in a family", () => {
+    expect(ENTRIES).toHaveLength(CATALOG.length + KIT.length);
+    expect(new Set(ENTRIES.map((e) => e.id.toLowerCase())).size).toBe(ENTRIES.length);
+    expect(FAMILIES.reduce((n, f) => n + f.entries.length, 0)).toBe(ENTRIES.length);
+    // No component is named like a family link, so #/components/family-<Name> never hides a page.
+    expect(ENTRIES.some((e) => /^family-/i.test(e.id))).toBe(false);
+  });
+
+  it("finds a page by its name in any case, by another name it answers to, and the React kit by its prefix", () => {
+    expect(findEntry("chart")?.id).toBe("Chart");
+    expect(findEntry("KPI")?.id).toBe("Metric");
+    expect(findEntry("react-card")?.kind).toBe("react");
+    expect(findEntry("Card")?.kind).toBe("iris");
+    expect(findEntry("Chrt")).toBeNull();
+  });
+
+  it("searches names, families, other names and summaries", () => {
+    const metric = findEntry("Metric");
+    if (!metric) throw new Error("the catalog has no Metric");
+    expect(matches(metric, "  metr ")).toBe(true);
+    expect(matches(metric, "kpi")).toBe(true);
+    expect(matches(metric, "content")).toBe(true);
+    expect(matches(metric, "sparkline")).toBe(true);
+    expect(matches(metric, "flamegraph")).toBe(false);
+    expect(matches(metric, "")).toBe(true);
+  });
+
+  it("opens a list row with a summary's first clause, never cut inside parentheses", () => {
+    expect(opening("One key number with a label, an optional change and a sparkline.")).toBe("One key number with a label, an optional change and a sparkline");
+    expect(opening("Options scored against criteria; the ranking updates live.")).toBe("Options scored against criteria");
+    expect(opening("A video (, and . keys step frames): speed 0.25-2x. Space plays.")).toBe("A video (, and . keys step frames)");
+    expect(opening("No stop at all")).toBe("No stop at all");
   });
 });
 
