@@ -31,7 +31,13 @@
 .win-new { display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
 .win-new svg { color: var(--site-t3); }
 .win-label { margin: 22px 0 6px; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 510; color: var(--site-t4); }
+.win-label span { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .win-threads { display: flex; flex-direction: column; gap: 1px; }
+.win-pins { display: flex; flex-direction: column; gap: 8px; min-height: 0; margin-top: 6px; }
+.win-pins .win-label { margin-bottom: 0; }
+.win-pin { min-width: 0; font-size: 13px; }
+.win-pin > [data-iris-root] { margin-block: 0; }
+.win-pin-wait { height: 132px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
 .win-thread { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--site-t3); font-size: 13px; text-align: left; cursor: pointer; transition: background-color 0.16s var(--site-ease), color 0.16s var(--site-ease); }
 .win-thread:hover { color: var(--site-t2); background: rgb(255 255 255 / 0.035); }
 .win-thread[aria-selected="true"] { color: var(--site-t1); background: rgb(255 255 255 / 0.065); }
@@ -81,7 +87,7 @@
   .win { --win-h: auto; display: block; height: auto; border-radius: 16px 16px 0 0; }
   .win::before { left: 16px; right: 16px; }
   .win-side { padding: 8px 8px 0; }
-  .win-project, .win-label { display: none; }
+  .win-project, .win-label, .win-pins { display: none; }
   .win-threads { flex-direction: row; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .win-threads::-webkit-scrollbar { display: none; }
   .win-thread { width: auto; flex-shrink: 0; gap: 8px; padding: 0 12px 0 10px; border-radius: 999px; }

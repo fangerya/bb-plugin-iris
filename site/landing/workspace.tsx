@@ -5,9 +5,9 @@
 // threads.
 import { ArrowUp, ChevronsUpDown, GitBranch, RotateCcw, SquarePen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { prefersLessMotion, useCard } from "../live";
+import { Live, prefersLessMotion, useCard } from "../live";
 import { rovingKeys } from "../roving";
-import { THREADS, type Thread } from "./threads";
+import { PINS, THREADS, type Thread } from "./threads";
 
 /** Characters of markup that arrive per tick while the card streams in. */
 const STREAM_STEP = 16;
@@ -131,6 +131,16 @@ export function Workspace() {
                 {t.age}
               </span>
             </button>
+          ))}
+        </div>
+        <div className="win-pins">
+          <p className="win-label">
+            Pinned <span>{PINS.length}</span>
+          </p>
+          {PINS.map((p) => (
+            <Live key={p.id} source={p.source} bare eager className="win-pin">
+              <div className="win-pin-wait" aria-hidden="true" />
+            </Live>
           ))}
         </div>
       </div>

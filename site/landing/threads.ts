@@ -41,7 +41,7 @@ export const THREADS: Thread[] = [
     <Metric label="Projected" value={projected} format="ms" note={\`at \${hit}% cache hits\`} />
     <Metric label="500 ms goal" value={projected <= 500 ? "Met" : "Not yet"} tone={projected <= 500 ? "good" : "warn"} note={projected <= 500 ? \`\${500 - projected} ms to spare\` : \`\${projected - 500} ms over\`} />
   </Row>
-  <Chart type="area" data={runs} x="release" y="p95" format="ms" height={200} yMin={450} yMax={800} annotations={[{ x: "R4", label: "Cache shipped cold", tone: "bad" }]} />
+  <Chart type="area" data={runs} x="release" y="p95" format="ms" height={200} yMin={450} yMax={850} annotations={[{ x: "R4", label: "Cache shipped cold", tone: "bad" }]} />
   <Slider bind="hit" min={40} max={95} label="Cache hit rate" format="percent" />
 </Card>`,
   },
@@ -112,6 +112,23 @@ export const THREADS: Thread[] = [
     { name: "Export to CSV", status: "blocked", note: "Waits on the file picker fix" },
     { name: "Cold launch under 500 ms", status: "passed" },
   ]} />
+</Card>`,
+  },
+];
+
+/** The cards pinned in the window's sidebar: small, and live. The second reads bb's own data (the site's sample of it). */
+export const PINS: { id: string; source: string }[] = [
+  {
+    id: "p95",
+    source: `<Card title="Checkout p95" icon="activity">
+  <Metric label="Last 8 releases" value={515} format="ms" delta={-28} deltaFormat="percent" better="down" trend={[640, 655, 610, 720, 590, 560, 540, 515]} />
+</Card>`,
+  },
+  {
+    id: "usage",
+    source: `<let u={load("bb:usage")} />
+<Card title="Plan usage" icon="gauge" state="live" status="Live">
+  {u.map((w) => <Progress label={w.label} value={w.usedPercent} />)}
 </Card>`,
   },
 ];
