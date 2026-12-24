@@ -166,7 +166,19 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
 .chips li { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 24px; color: var(--site-t3); box-shadow: inset 0 0 0 1px var(--site-line); }
 /* A fragment shows the top of its card and fades out; a control reached by keyboard scrolls into the clear part. */
-.cell-art { margin-top: 28px; overflow: hidden; scroll-padding-bottom: 96px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); }
+/* The art sits at the foot of its cell, so a row of cards lines up under captions of different lengths. */
+.cell:not(.cell-text) > :nth-last-child(2) { margin-bottom: 28px; }
+.cell-art { margin-top: auto; overflow: hidden; scroll-padding-bottom: 96px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); }
+/* The plugin's file viewer, sized to its cell instead of a tab. */
+/* (important: the preview's tab-sized height is set outside the layers, which would otherwise win.) */
+.cell-art .site-open-preview { height: calc(100% - 8px) !important; margin-top: 8px; border-radius: 12px; }
+.cell-art > .live:has(.site-open-preview) { height: 100%; }
+/* Cards start 8px into their stage; the strip and the phone frame start level with them. */
+.cell-art .site-strip-preview { padding-top: 8px; }
+/* A card as a phone shows it: a phone-wide frame that runs off the bottom of the cell. */
+.cell-art[data-phone] { display: flex; justify-content: center; }
+.cell-art[data-phone] > .cell-live { width: min(100%, 320px); min-height: calc(100% - 8px); margin-top: 8px; padding: 14px 12px 0; border: 1px solid var(--site-line-strong); border-bottom: 0; border-radius: 30px 30px 0 0; background: var(--site-bg); }
+.cell-art[data-phone] > .cell-live::before { content: ""; display: block; width: 72px; height: 5px; margin: 0 auto 14px; border-radius: 999px; background: var(--site-fill-2); }
 
 /* ------------------------------------------------------------------ plain grids of facts */
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin: 64px 0 0; list-style: none; }

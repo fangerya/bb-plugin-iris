@@ -5,7 +5,9 @@ import { INSTALL } from "../site/share";
 import { firstSentence } from "../scripts/readme-atlas";
 import { CATALOG } from "../core/catalog";
 import { KIT } from "../core/react-kit";
-import { ENTRIES, FAMILIES, findEntry, firstSentence as opening, matches } from "../site/docs/entries";
+import { check } from "../core/check";
+import { ENTRIES, FAMILIES, OPENING, findEntry, firstSentence as opening, matches } from "../site/docs/entries";
+import { GALLERY, PHONE_TABLE, PORTABLE, STRIP_REPLY, THEMED_CHART, themed } from "../site/landing/fragments";
 import { parseRoute, routeTitle, shareLink, SITE_TITLE, stepIndex } from "../site/route";
 
 // scripts/build-site.mjs defines the version at build time; the site's SDK stand-in reads it.
@@ -75,6 +77,37 @@ describe("site components browser", () => {
     expect(opening("Options scored against criteria; the ranking updates live.")).toBe("Options scored against criteria");
     expect(opening("A video (, and . keys step frames): speed 0.25-2x. Space plays.")).toBe("A video (, and . keys step frames)");
     expect(opening("No stop at all")).toBe("No stop at all");
+  });
+});
+
+describe("site index opening", () => {
+  it("opens on eight components that exist, each once and each with an example to draw", () => {
+    expect(OPENING).toHaveLength(8);
+    expect(new Set(OPENING.map((e) => e.id)).size).toBe(8);
+    for (const e of OPENING) {
+      expect(e.kind, e.id).toBe("iris");
+      expect(e.example.trim(), e.id).not.toBe("");
+    }
+  });
+});
+
+describe("site landing cards", () => {
+  it("pass the checker without a finding", () => {
+    for (const source of [GALLERY, PHONE_TABLE, PORTABLE, ...themed(THEMED_CHART), ...themed(140), ...themed(420)]) {
+      const report = check(source);
+      expect(report.issues, source.slice(0, 60)).toEqual([]);
+    }
+  });
+
+  it("show only pictures the site has", () => {
+    const shots = [...`${GALLERY}\n${STRIP_REPLY}`.matchAll(/shots\/[\w-]+\.webp/g)].map((m) => m[0]);
+    expect(shots.length).toBeGreaterThanOrEqual(8);
+    for (const shot of shots) expect(() => readFileSync(new URL(`../site/samples/strip/${shot}`, import.meta.url)), shot).not.toThrow();
+  });
+
+  it("stack the phone table: more columns than a phone-wide card can hold", () => {
+    const row = /\{ route:[^}]*\}/.exec(PHONE_TABLE)?.[0] ?? "";
+    expect(row.match(/\b\w+: "/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
   });
 });
 

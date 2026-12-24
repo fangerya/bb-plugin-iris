@@ -103,15 +103,61 @@ export const CHANGES = `<Changes />`;
 export const LIVE_PAIR = `${LIVE}
 ${CHANGES}`;
 
-/** The one card set the themes section shows in every theme (site/stage.tsx draws it). */
-export const THEMED = [
+/** Screenshots in a card: a click on one opens the full-screen viewer over the page. The paths are the site's stand-in files. */
+export const GALLERY = `<Card title="Quiet hours, as built" icon="images" subtitle="4 screenshots from the run">
+  <Gallery columns={2} images={[
+    { src: "shots/dashboard.webp", caption: "Overview" },
+    { src: "shots/settings-after.webp", caption: "Settings" },
+    { src: "shots/empty-state.webp", caption: "Reports, empty" },
+    { src: "shots/inbox-phone.webp", caption: "Inbox on a phone" },
+  ]} />
+</Card>`;
+
+/** A table too wide for a phone: drawn in a phone-wide frame, its rows stack. */
+export const PHONE_TABLE = `<Card title="Slowest routes" icon="gauge" subtitle="p95, last 24 hours">
+  <Table rows={[
+    { route: "POST /checkout", status: "Slow", p95: "515 ms", calls: "48K", team: "Payments" },
+    { route: "GET /search", status: "Slow", p95: "430 ms", calls: "212K", team: "Catalog" },
+    { route: "GET /cart", status: "OK", p95: "120 ms", calls: "96K", team: "Payments" },
+    { route: "GET /orders", status: "OK", p95: "95 ms", calls: "31K", team: "Accounts" },
+  ]} />
+</Card>`;
+
+/** Any card: its menu copies it as an image and opens it in the playground. */
+export const PORTABLE = `<Card title="Nightly build" icon="moon" subtitle="main, 02:00">
+  <Row>
+    <Metric label="Size" value={318} unit="KB" delta={-4} better="down" />
+    <Metric label="Build time" value={41} unit="s" delta={-6} better="down" />
+  </Row>
+  <Chart type="bar" height={132} x="night" y="kb" unit="KB" data={[
+    {night: "Mon", kb: 331}, {night: "Tue", kb: 329}, {night: "Wed", kb: 326},
+    {night: "Thu", kb: 322}, {night: "Fri", kb: 318}]} />
+  <Row justify="start" gap="sm">
+    <Badge tone="good">Signed</Badge>
+    <Badge tone="info">arm64</Badge>
+  </Row>
+</Card>`;
+
+/** A reply that links its screenshots, as any agent might write it: the strip above it is what Iris adds. */
+export const STRIP_REPLY = `Quiet hours are in. Settings has the new row, and the save button picks up the accent:
+
+- Before and after: shots/settings-before.webp and shots/settings-after.webp
+- The overview still renders: [dashboard](shots/dashboard.webp)
+- Phone width: \`shots/inbox-phone.webp\`
+- The empty state for Reports: shots/empty-state.webp`;
+
+/** The chart height the themed set starts from; the stage then sets the one at which both columns end level. */
+export const THEMED_CHART = 216;
+
+/** The one card set the themes section shows in every theme (site/stage.tsx draws it), with the first card's chart this tall. */
+export const themed = (chart: number): string[] => [
   `<Card title="Release 2.4" icon="rocket" status="On track" tone="good">
   <Row>
     <Metric label="Crash-free" value={99.6} unit="%" delta={0.4} />
     <Metric label="p95 launch" value={812} unit="ms" delta={-64} better="down" />
     <Metric label="Open bugs" value={7} delta={3} better="down" />
   </Row>
-  <Chart type="bar" height={216} x="day" y={["passed", "failed"]} stacked data={[
+  <Chart type="bar" height={${chart}} x="day" y={["passed", "failed"]} stacked data={[
     {day: "Mon", passed: 41, failed: 2}, {day: "Tue", passed: 44, failed: 1},
     {day: "Wed", passed: 39, failed: 4}, {day: "Thu", passed: 47, failed: 0},
     {day: "Fri", passed: 45, failed: 1}]} />

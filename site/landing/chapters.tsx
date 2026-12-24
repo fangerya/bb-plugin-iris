@@ -1,10 +1,10 @@
 // The front page's chapters: what the cards are for, each shown by live fragments in one bordered
 // grid, and two plain grids of facts. Every fragment is the real renderer on sample data.
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { STRIP_SAMPLE } from "../examples";
-import { Live } from "../live";
+import { Live, useNear } from "../live";
 import { encode } from "../share";
-import { ACCEPTANCE, BUDGET, CHART, COLOR, DECISION, FORECAST, LIVE_PAIR, PROPOSALS, RANK, STATUS, TESTS, VARIANTS } from "./fragments";
+import { ACCEPTANCE, BUDGET, CHART, COLOR, DECISION, FORECAST, GALLERY, LIVE_PAIR, PHONE_TABLE, PORTABLE, PROPOSALS, RANK, STATUS, STRIP_REPLY, TESTS, VARIANTS } from "./fragments";
 
 type Fragment = {
   /** The white words that open the caption. */
@@ -16,11 +16,39 @@ type Fragment = {
   /** How much of the card shows before it fades out, in px. */
   height?: number;
   extra?: ReactNode;
+  /** What draws in place of a card from source: the plugin's own code outside a card. */
+  art?: ReactNode;
+  /** The card sits in a phone-wide frame. */
+  phone?: boolean;
 };
 
-function Cell({ lead, text, names, source, height = 340, extra }: Fragment) {
+type Surfaces = typeof import("../surfaces");
+
+/** The plugin's media strip and file viewer, fetched when their cell nears the screen, as the cards are. */
+function Outside({ height, children }: { height: number; children: (s: Surfaces) => ReactNode }) {
+  const [ref, near] = useNear<HTMLDivElement>();
+  const [surfaces, setSurfaces] = useState<Surfaces | null>(null);
+  useEffect(() => {
+    if (!near || surfaces) return;
+    let live = true;
+    void import("../surfaces").then(
+      (m) => live && setSurfaces(() => m),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [near, surfaces]);
   return (
-    <article className={source ? "cell" : "cell cell-text"}>
+    <div ref={ref} className="live cell-live" data-iris-stage="">
+      {surfaces ? children(surfaces) : <div className="card-wait" style={{ height }} aria-hidden="true" />}
+    </div>
+  );
+}
+
+function Cell({ lead, text, names, source, height = 340, extra, art, phone }: Fragment) {
+  return (
+    <article className={source || art ? "cell" : "cell cell-text"}>
       <p className="cap">
         <b>{lead}</b> {text}
       </p>
@@ -34,8 +62,12 @@ function Cell({ lead, text, names, source, height = 340, extra }: Fragment) {
         </p>
       ) : null}
       {extra}
-      {source ? (
+      {art ? (
         <div className="cell-art" style={{ height }}>
+          {art}
+        </div>
+      ) : source ? (
+        <div className="cell-art" style={{ height }} data-phone={phone ? "" : undefined}>
           <Live source={source} className="cell-live">
             <div className="card-wait" style={{ height: Math.min(height - 40, 280) }} aria-hidden="true" />
           </Live>
@@ -161,34 +193,58 @@ function Facts({ id, title, sub, facts }: { id: string; title: string; sub: stri
   );
 }
 
-const ANYWHERE: Fact[] = [
-  { lead: "Copy it as an image", text: "One click puts a card on the clipboard as a PNG in your theme, ready to paste anywhere." },
-  {
-    lead: "Open it in the browser",
-    text: (
-      <>
-        Any card opens in the <a href="#/play">playground</a>. Its source travels in the link and never reaches a server.
-      </>
-    ),
-  },
-  { lead: "Open any image full screen", text: "A click on a picture in a card or a picker fills the window, with arrows, swipes and thumbnails through the rest of the card, then the whole thread. Zoom in, and pick a design while you look at it." },
-  {
-    lead: "See the screenshots a reply links",
-    text: (
-      <>
-        When any agent links images or clips, even one that never heard of Iris, a row of thumbnails sits above its reply. A click opens them full size; before and after pairs open side by side. <a href={`#/play?strip=${encode(STRIP_SAMPLE)}`}>Try it in the playground</a>.
-      </>
-    ),
-  },
-  {
-    lead: "Open data files as cards",
-    text: (
-      <>
-        Under Open with, Iris draws a CSV, TSV or JSON Lines file as a data grid, a HAR as a network waterfall, a .cpuprofile as a flame graph, lcov.info as coverage, JSON as a tree and a .iris file as its card. bb's own preview stays the default. <a href="#/play?open=test-runs.csv">Open a sample</a>.
-      </>
-    ),
-  },
-  { lead: "At home on your phone", text: "A table that doesn't fit stacks into one block per row, led by its name and status; on a wide screen it grows past the text column instead. Cards stack to fit a narrow screen, and a drag on a divider, map or board stays in the card instead of swiping the thread away." },
+const STRIP_LINK = `#/play?strip=${encode(STRIP_SAMPLE)}`;
+
+const ANYWHERE: Fragment[][] = [
+  [
+    {
+      lead: "Any image, full screen.",
+      text: "A click on a picture in a card or a picker fills the window, with arrows, swipes and thumbnails through the card, then the whole thread. Zoom in, and pick a design while you look at it.",
+      names: ["Gallery"],
+      source: GALLERY,
+      height: 340,
+    },
+    {
+      lead: "Data files as cards.",
+      text: (
+        <>
+          Under Open with, Iris draws a CSV, TSV or JSON Lines file as a data grid, a HAR as a network waterfall, a .cpuprofile as a flame graph, lcov.info as coverage, JSON as a tree and a .iris file as its card. bb's own preview stays the default. <a href="#/play?open=test-runs.csv">Open a sample</a>.
+        </>
+      ),
+      height: 340,
+      art: <Outside height={260}>{(s) => <s.OpenPreview path="test-runs.csv" />}</Outside>,
+    },
+  ],
+  [
+    {
+      lead: "The screenshots a reply links.",
+      text: (
+        <>
+          When any agent links images or clips, even one that never heard of Iris, a row of thumbnails sits above its reply. A click opens them full size, before and after pairs side by side. <a href={STRIP_LINK}>Try it in the playground</a>.
+        </>
+      ),
+      height: 320,
+      art: <Outside height={240}>{(s) => <s.StripPreview text={STRIP_REPLY} />}</Outside>,
+    },
+    {
+      lead: "At home on your phone.",
+      text: "A table that doesn't fit stacks into one block per row, led by its name and status; on a wide screen it grows past the text column. Cards stack to fit, and a drag on a divider, map or board stays in the card, not swiping the thread away.",
+      names: ["Table"],
+      source: PHONE_TABLE,
+      height: 320,
+      phone: true,
+    },
+    {
+      lead: "Copy it as an image, or open it in the browser.",
+      text: (
+        <>
+          Both are in a card's menu. One click puts it on the clipboard as a PNG in your theme. Any card also opens in the <a href="#/play">playground</a>: its source travels in the link and never reaches a server.
+        </>
+      ),
+      source: PORTABLE,
+      height: 320,
+    },
+  ],
 ];
 
 const SAFE: Fact[] = [
@@ -201,7 +257,7 @@ const SAFE: Fact[] = [
 ];
 
 export function Anywhere() {
-  return <Facts id="anywhere-title" title="Take a card anywhere." sub="Out of the reply, onto your phone, into a file." facts={ANYWHERE} />;
+  return <Chapter id="anywhere-title" title="Take a card anywhere." sub="Out of the reply, onto your phone, into a file." rows={ANYWHERE} />;
 }
 
 export function Safe() {

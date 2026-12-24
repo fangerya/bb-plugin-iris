@@ -10,7 +10,7 @@ import { copyText, playLink } from "../share";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
-import { ENTRIES, FAMILIES, REACT_FAMILY, findEntry, firstSentence, matches, type Entry } from "./entries";
+import { ENTRIES, FAMILIES, OPENING, REACT_FAMILY, findEntry, firstSentence, matches, type Entry } from "./entries";
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const familyId = (name: string) => `family-${slug(name)}`;
@@ -127,25 +127,87 @@ function Sidebar({ current, index, onGo, searchRef }: { current: Entry | null; /
 
 // ------------------------------------------------------------------ the index
 
-/** A tile's picture: the component's own example, small and not interactive, alive only near the screen. */
+/**
+ * The widths a tile's example may be laid out at, in px. It is drawn at the narrowest one at which, scaled to the
+ * tile's own width, it fits the tile's height: a two-line example stays near full size and fills its tile, a tall
+ * card is laid out wider and so drawn smaller.
+ */
+const LAYOUTS = [240, 280, 330, 390, 460, 560, 680, 820];
+
+/** A tile's picture: the component's own example, fitted to the tile, not interactive, alive only near the screen. */
 function Thumb({ entry }: { entry: Entry }) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const art = useRef<HTMLDivElement | null>(null);
+  const inner = useRef<HTMLDivElement | null>(null);
   const [near, setNear] = useState(false);
+  // The room the tile has, the layout width in use, the example's height at that width, and how often it started over.
+  const [fit, setFit] = useState({ w: 0, room: 0, step: 0, h: 0, at: -1, again: 0 });
   useEffect(() => {
-    const el = ref.current;
+    const el = art.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver((entries) => setNear(entries.some((e) => e.isIntersecting)), { rootMargin: "500px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);
+  useEffect(() => {
+    const box = art.current;
+    const el = inner.current;
+    if (!near || !box || !el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const style = getComputedStyle(box);
+      const w = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const room = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const h = el.offsetHeight;
+      setFit((f) => {
+        const first = Math.max(0, LAYOUTS.findIndex((l) => l >= w));
+        // A tile that changed size starts over from the narrowest layout that isn't drawn larger than life. So does
+        // an example that got much shorter at the same width (its loading state was taller), twice at most.
+        const resized = Math.abs(f.w - w) > 8 || Math.abs(f.room - room) > 8;
+        const shrank = !resized && f.at === f.step && f.step > first && h < f.h * 0.7 && f.again < 2;
+        let step = resized || shrank ? first : f.step;
+        // Too tall at this width: one wider. Only ever wider between fresh starts, so it settles. And never below
+        // 45% of its size: past that it is cropped, which reads better than a speck.
+        // (h was measured at the layout in use, f.step: it says nothing about another one.)
+        if (step === f.step && h * (w / LAYOUTS[step]) > room + 1 && step < LAYOUTS.length - 1 && LAYOUTS[step + 1] <= w / 0.45) step++;
+        const again = resized ? 0 : f.again + (shrank ? 1 : 0);
+        return f.w === w && f.room === room && f.step === step && f.h === h && f.at === f.step ? f : { w, room, step, h, at: f.step, again };
+      });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [near]);
+  // Shown once the fit has held still for a moment, so the example arrives at its size instead of snapping to it.
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (shown || !fit.w) return;
+    const timer = setTimeout(() => setShown(true), 160);
+    return () => clearTimeout(timer);
+  }, [fit, shown]);
+  const layout = LAYOUTS[fit.step];
+  const scale = fit.w ? fit.w / layout : 1;
   return (
-    <div ref={ref} className="idx-art" aria-hidden="true" inert>
+    <div ref={art} className="idx-art" aria-hidden="true" inert>
       {near ? (
-        <div className="idx-scale" data-iris-stage="">
-          <Example entry={entry} bare />
+        <div className="idx-fit" data-shown={shown ? "" : undefined} style={{ height: fit.w ? Math.ceil(fit.h * scale) : undefined, visibility: shown ? undefined : "hidden" }}>
+          <div ref={inner} className="idx-scale" data-iris-stage="" style={{ width: layout, transform: `scale(${scale})` }}>
+            <Example entry={entry} bare />
+          </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function Tile({ entry }: { entry: Entry }) {
+  return (
+    <a className="idx-tile" href={`#/components/${entry.id}`}>
+      <Thumb entry={entry} />
+      <span className="idx-meta">
+        <span className="idx-name mono">{entry.name}</span>
+        <span className="idx-sum">{firstSentence(entry.summary)}</span>
+      </span>
+    </a>
   );
 }
 
@@ -164,6 +226,17 @@ function Index({ family }: { family: string | null }) {
           {IRIS_COUNT} components in {FAMILIES.length - 1} families, and the {KIT_COUNT} parts of the React kit. Each page has a live example, its code and every prop. Press <kbd className="kbd">/</kbd> to search, or <kbd className="kbd">⌘K</kbd> from anywhere.
         </p>
       </header>
+      <section className="idx-family idx-first" aria-labelledby="idx-first-title">
+        <h2 id="idx-first-title">Start with these</h2>
+        <p className="idx-note">Eight cards that show the range. Every component follows, family by family.</p>
+        <ul className="idx-top">
+          {OPENING.map((e) => (
+            <li key={e.id}>
+              <Tile entry={e} />
+            </li>
+          ))}
+        </ul>
+      </section>
       {FAMILIES.map((f) => (
         <section key={f.name} className="idx-family" aria-labelledby={familyId(f.name)}>
           <h2 id={familyId(f.name)} tabIndex={-1}>
@@ -173,13 +246,7 @@ function Index({ family }: { family: string | null }) {
           <ul className="idx-grid">
             {f.entries.map((e) => (
               <li key={e.id}>
-                <a className="idx-tile" href={`#/components/${e.id}`}>
-                  <Thumb entry={e} />
-                  <span className="idx-meta">
-                    <span className="idx-name mono">{e.name}</span>
-                    <span className="idx-sum">{firstSentence(e.summary)}</span>
-                  </span>
-                </a>
+                <Tile entry={e} />
               </li>
             ))}
           </ul>

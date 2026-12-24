@@ -62,6 +62,9 @@ export function findEntry(id: string): Entry | null {
   return BY_ID.get(key) ?? ENTRIES.find((e) => e.kind === "iris" && e.aliases.some((a) => a.toLowerCase() === key)) ?? null;
 }
 
+/** The index opens on these: cards that show the range, drawn larger than the family tiles below them. */
+export const OPENING: Entry[] = ["Chart", "Decision", "Tests", "Plan", "Flamegraph", "Forecast", "DataGrid", "Heatmap"].map((id) => findEntry(id)).filter((e): e is Entry => e !== null);
+
 export const FAMILIES: { name: string; entries: Entry[] }[] = [...GROUPS, REACT_FAMILY].map((name) => ({ name, entries: ENTRIES.filter((e) => e.family === name) })).filter((f) => f.entries.length);
 
 /** A summary's opening clause, for a list row: up to the first full stop, colon or semicolon outside parentheses. */
