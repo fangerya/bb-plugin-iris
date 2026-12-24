@@ -1,6 +1,6 @@
 // Shared constants, the URL-safe base64 the playground's share links use, and
 // small browser helpers that never throw (storage can be blocked, the clipboard refused).
-import { toast } from "./sdk-shim";
+import { toast } from "./toast";
 
 export { decode, encode, playLink } from "../shared/playground";
 
@@ -24,14 +24,16 @@ export const store = {
   },
 };
 
-/** Copies text and says so only when it worked. */
-export async function copyText(text: string, done: string) {
+/** Copies text and says so only when it worked; resolves to whether it did. */
+export async function copyText(text: string, done: string): Promise<boolean> {
   try {
     if (!navigator.clipboard) throw new Error("no clipboard");
     await navigator.clipboard.writeText(text);
     toast(done);
+    return true;
   } catch {
     toast("Couldn't copy. Select the text and copy it yourself.");
+    return false;
   }
 }
 

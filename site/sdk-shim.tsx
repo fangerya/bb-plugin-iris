@@ -5,40 +5,13 @@
 import DOMPurify from "dompurify";
 import { Marked, type Tokens } from "marked";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { parseDataFile } from "../core/data";
 import { sampleUrl } from "../ui/chunks";
-import { Glyph } from "../ui/views/kit";
+import { toast } from "./toast";
 
 // ---------- toast ----------
 
-type Toast = { id: number; text: string };
-const toastListeners = new Set<(t: Toast) => void>();
-let toastId = 0;
-export function toast(text: string) {
-  const t = { id: ++toastId, text };
-  for (const fn of toastListeners) fn(t);
-}
-export function Toasts() {
-  const [list, setList] = useState<Toast[]>([]);
-  useEffect(() => {
-    const fn = (t: Toast) => {
-      setList((l) => [...l, t]);
-      setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), 3200);
-    };
-    toastListeners.add(fn);
-    return () => void toastListeners.delete(fn);
-  }, []);
-  return (
-    <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">
-      {list.map((t) => (
-        <div key={t.id} className="pointer-events-auto max-w-[min(92vw,560px)] rounded-xl bg-card px-4 py-2.5 text-[13px] text-foreground shadow-[0_0_0_1px_var(--border),0_12px_32px_-12px_rgb(0_0_0/0.5)]">
-          {t.text}
-        </div>
-      ))}
-    </div>
-  );
-}
+export { toast };
 
 // ---------- RPC ----------
 

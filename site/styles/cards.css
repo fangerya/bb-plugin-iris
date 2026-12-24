@@ -1,0 +1,39 @@
+/* What cards need on this page that bb's captured stylesheets don't carry. Not layered on purpose,
+   apart from the Tailwind defaults, which have to sit in the lowest layer. */
+
+/* Tailwind's variable defaults, which bb registers with @property. bb.css ships them only for some browsers (scripts/site-css.mjs drops that copy but keeps its `@layer properties;` first, so the layer still ranks lowest); the site sets them for all, so every utility still wins. */
+@layer properties {
+  *, ::before, ::after, ::backdrop { --tw-animation-delay: 0s; --tw-animation-direction: normal; --tw-animation-duration: initial; --tw-animation-fill-mode: none; --tw-animation-iteration-count: 1; --tw-enter-blur: 0; --tw-enter-opacity: 1; --tw-enter-rotate: 0; --tw-enter-scale: 1; --tw-enter-translate-x: 0; --tw-enter-translate-y: 0; --tw-exit-blur: 0; --tw-exit-opacity: 1; --tw-exit-rotate: 0; --tw-exit-scale: 1; --tw-exit-translate-x: 0; --tw-exit-translate-y: 0; --tw-border-spacing-x: 0; --tw-border-spacing-y: 0; --tw-translate-x: 0; --tw-translate-y: 0; --tw-translate-z: 0; --tw-scale-x: 1; --tw-scale-y: 1; --tw-scale-z: 1; --tw-rotate-x: initial; --tw-rotate-y: initial; --tw-rotate-z: initial; --tw-skew-x: initial; --tw-skew-y: initial; --tw-pan-x: initial; --tw-pan-y: initial; --tw-pinch-zoom: initial; --tw-scroll-snap-strictness: proximity; --tw-scrollbar-thumb: #0000; --tw-scrollbar-track: #0000; --tw-space-y-reverse: 0; --tw-space-x-reverse: 0; --tw-divide-x-reverse: 0; --tw-border-style: solid; --tw-divide-y-reverse: 0; --tw-gradient-position: initial; --tw-gradient-from: #0000; --tw-gradient-via: #0000; --tw-gradient-to: #0000; --tw-gradient-stops: initial; --tw-gradient-via-stops: initial; --tw-gradient-from-position: 0%; --tw-gradient-via-position: 50%; --tw-gradient-to-position: 100%; --tw-mask-linear: linear-gradient(#fff, #fff); --tw-mask-radial: linear-gradient(#fff, #fff); --tw-mask-conic: linear-gradient(#fff, #fff); --tw-mask-left: linear-gradient(#fff, #fff); --tw-mask-right: linear-gradient(#fff, #fff); --tw-mask-bottom: linear-gradient(#fff, #fff); --tw-mask-top: linear-gradient(#fff, #fff); --tw-mask-top-from-position: 0%; --tw-mask-top-to-position: 100%; --tw-mask-top-from-color: black; --tw-mask-top-to-color: transparent; --tw-mask-bottom-from-position: 0%; --tw-mask-bottom-to-position: 100%; --tw-mask-bottom-from-color: black; --tw-mask-bottom-to-color: transparent; --tw-mask-right-from-position: 0%; --tw-mask-right-to-position: 100%; --tw-mask-right-from-color: black; --tw-mask-right-to-color: transparent; --tw-mask-left-from-position: 0%; --tw-mask-left-to-position: 100%; --tw-mask-left-from-color: black; --tw-mask-left-to-color: transparent; --tw-mask-linear-position: 0deg; --tw-mask-linear-from-position: 0%; --tw-mask-linear-to-position: 100%; --tw-mask-linear-from-color: black; --tw-mask-linear-to-color: transparent; --tw-mask-radial-from-position: 0%; --tw-mask-radial-to-position: 100%; --tw-mask-radial-from-color: black; --tw-mask-radial-to-color: transparent; --tw-mask-radial-shape: ellipse; --tw-mask-radial-size: farthest-corner; --tw-mask-radial-position: center; --tw-mask-conic-position: 0deg; --tw-mask-conic-from-position: 0%; --tw-mask-conic-to-position: 100%; --tw-mask-conic-from-color: black; --tw-mask-conic-to-color: transparent; --tw-leading: initial; --tw-font-weight: initial; --tw-tracking: initial; --tw-ordinal: initial; --tw-slashed-zero: initial; --tw-numeric-figure: initial; --tw-numeric-spacing: initial; --tw-numeric-fraction: initial; --tw-shadow: 0 0 #0000; --tw-shadow-color: initial; --tw-shadow-alpha: 100%; --tw-inset-shadow: 0 0 #0000; --tw-inset-shadow-color: initial; --tw-inset-shadow-alpha: 100%; --tw-ring-color: initial; --tw-ring-shadow: 0 0 #0000; --tw-inset-ring-color: initial; --tw-inset-ring-shadow: 0 0 #0000; --tw-ring-inset: initial; --tw-ring-offset-width: 0px; --tw-ring-offset-color: #fff; --tw-ring-offset-shadow: 0 0 #0000; --tw-outline-style: solid; --tw-blur: initial; --tw-brightness: initial; --tw-contrast: initial; --tw-grayscale: initial; --tw-hue-rotate: initial; --tw-invert: initial; --tw-opacity: initial; --tw-saturate: initial; --tw-sepia: initial; --tw-drop-shadow: initial; --tw-drop-shadow-color: initial; --tw-drop-shadow-alpha: 100%; --tw-drop-shadow-size: initial; --tw-backdrop-blur: initial; --tw-backdrop-brightness: initial; --tw-backdrop-contrast: initial; --tw-backdrop-grayscale: initial; --tw-backdrop-hue-rotate: initial; --tw-backdrop-invert: initial; --tw-backdrop-opacity: initial; --tw-backdrop-saturate: initial; --tw-backdrop-sepia: initial; --tw-duration: initial; --tw-ease: initial; --tw-contain-size: initial; --tw-contain-layout: initial; --tw-contain-paint: initial; --tw-contain-style: initial; --tw-text-shadow-color: initial; --tw-text-shadow-alpha: 100%; --tw-content: ""; --sidebar-width: 256px; }
+}
+/* Diagrams in the stand-in Markdown fit their card. iris.css carries this utility too; kept here so it survives a capture that misses it. */
+.\[\&_svg\]\:max-w-full svg { max-width: 100%; }
+.iris-site-markdown p { margin: 0 0 .6em; }
+.iris-site-markdown p:last-child { margin-bottom: 0; }
+.iris-site-markdown code { font-family: var(--font-mono, ui-monospace, monospace); font-size: .92em; padding: .1em .3em; border-radius: .3em; background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.iris-site-markdown ul, .iris-site-markdown ol { margin: .2em 0 .6em; padding-left: 1.3em; }
+.iris-site-markdown ul { list-style: disc; }
+.iris-site-markdown ol { list-style: decimal; }
+.iris-site-markdown a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.iris-site-markdown strong { font-weight: 600; }
+
+/* Layout classes the playground uses that bb's compiled CSS doesn't carry. */
+.bottom-5 { bottom: 1.25rem; }
+.p-5 { padding: 1.25rem; }
+.min-h-\[40vh\] { min-height: 40vh; }
+.max-w-\[min\(92vw\,560px\)\] { max-width: min(92vw, 560px); }
+.grid-rows-\[auto_1fr\] { grid-template-rows: auto 1fr; }
+.shadow-\[0_0_0_1px_var\(--border\)\,0_12px_32px_-12px_rgb\(0_0_0\/0\.5\)\] { box-shadow: 0 0 0 1px var(--border), 0 12px 32px -12px rgb(0 0 0 / .5); }
+@media (min-width: 40rem) { .sm\:inline-flex { display: inline-flex; } }
+@media (min-width: 48rem) { .md\:inline { display: inline; } }
+@media (min-width: 64rem) {
+  .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg\:grid-rows-1 { grid-template-rows: minmax(0, 1fr); }
+  .lg\:border-b-0 { border-bottom-width: 0; }
+  .lg\:border-r { border-right-width: 1px; border-right-style: solid; }
+}
+
+
+/* The playground's previews outside a card (site/surfaces.tsx). */
+.site-strip-preview { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.site-open-preview { height: 640px; overflow: hidden; border-radius: 10px; background: var(--background); box-shadow: 0 0 0 1px var(--border); }
+.site-open-none { padding: 16px; font-size: 13.5px; color: var(--muted-foreground); }

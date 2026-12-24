@@ -1,0 +1,101 @@
+/* Iris Dark: the site's own near-black theme. Not a bb theme: it stands in for "your theme"
+   on the front page, with neutral surfaces, a near-white primary and one calm chart hue. */
+
+:root, .light, .dark {
+  color-scheme: dark;
+
+  --canvas: #08090a;
+  --ink: #e6e8eb;
+
+  --sidebar: #08090a;
+  --sidebar-border: #ffffff14;
+  --sidebar-accent: #ffffff0f;
+
+  --card: #0f1011;
+  --popover: #141516;
+  --surface-raised: #ffffff08;
+  --surface-raised-solid: #101112;
+
+  --secondary: #ffffff0f;
+  --accent: #ffffff0f;
+  --muted: #ffffff12;
+  --surface-recessed: #ffffff06;
+  --surface-recessed-solid: #0b0c0d;
+  --surface-recessed-soft-solid: #0b0c0d;
+
+  --border: #ffffff14;
+  --border-hairline: #ffffff14;
+  --border-seam: #ffffff0d;
+  --input: #ffffff24;
+  --state-hover: #ffffff0d;
+  --state-active: #ffffff14;
+  --surface-selected: #ffffff14;
+
+  /* A neutral primary: buttons and sliders read near-white, charts borrow the file accent's hue. */
+  --primary: #e6e6e6;
+  --primary-foreground: #08090a;
+  --ring: #a4a7f8;
+  --timeline-accent: oklch(74% 0.13 281);
+  --file-accent: oklch(74% 0.13 281);
+
+  --destructive: #eb5757;
+  --destructive-foreground: #ffffff;
+  --destructive-text: #f2726f;
+  --warning: #e9a23b;
+  --warning-text: #e9a23b;
+  --attention: #e9a23b;
+  --success: #4cb782;
+  --success-foreground: #4cb782;
+  --diff-added: #4cb782;
+  --diff-removed: #f2726f;
+  --pr-merged: #b59aff;
+
+  --ansi-0: #101112;
+  --ansi-bg-fg-0: #ffffff;
+  --ansi-1: #eb5757;
+  --ansi-bg-fg-1: #000000;
+  --ansi-2: #4cb782;
+  --ansi-bg-fg-2: #000000;
+  --ansi-3: #e9a23b;
+  --ansi-bg-fg-3: #000000;
+  --ansi-4: #7b83f7;
+  --ansi-bg-fg-4: #000000;
+  --ansi-5: #b59aff;
+  --ansi-bg-fg-5: #000000;
+  --ansi-6: #5fc9c0;
+  --ansi-bg-fg-6: #000000;
+  --ansi-7: #d0d6e0;
+  --ansi-bg-fg-7: #000000;
+  --ansi-8: #62666d;
+  --ansi-bg-fg-8: #ffffff;
+  --ansi-9: #f2726f;
+  --ansi-bg-fg-9: #000000;
+  --ansi-10: #6fd09b;
+  --ansi-bg-fg-10: #000000;
+  --ansi-11: #f0b860;
+  --ansi-bg-fg-11: #000000;
+  --ansi-12: #9a9ff9;
+  --ansi-bg-fg-12: #000000;
+  --ansi-13: #c9b5ff;
+  --ansi-bg-fg-13: #000000;
+  --ansi-14: #86dcd4;
+  --ansi-bg-fg-14: #000000;
+  --ansi-15: #f7f8f8;
+  --ansi-bg-fg-15: #000000;
+
+  --muted-foreground: #8a8f98;
+  --readback-foreground: #9499a2;
+  --subtle-foreground: #7d828b;
+}
+
+.bb-code-highlight,
+.light .bb-code-highlight,
+.dark .bb-code-highlight {
+  --sh-keyword: #b59aff;
+  --sh-string: #6fd09b;
+  --sh-comment: #62666d;
+  --sh-class: #9a9ff9;
+  --sh-entity: #f0b860;
+  --sh-property: #86dcd4;
+  --sh-jsxliterals: #86dcd4;
+}

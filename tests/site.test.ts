@@ -78,9 +78,10 @@ describe("site stylesheets", () => {
     // Layers rank by first appearance: properties must stay the lowest, utilities above components.
     const order = [...bb.matchAll(/(?:^|\n)@layer (\w+)/g)].map((m) => m[1]);
     expect(order).toEqual(["properties", "theme", "base", "components", "utilities"]);
-    const site = readFileSync("site/site.css", "utf8");
-    expect(site).toMatch(/^@layer properties \{/m);
-    expect(site).toContain(".\\[\\&_svg\\]\\:max-w-full svg");
+    // What cards need beyond bb's captured stylesheets, compiled into the site's own stylesheet.
+    const cards = readFileSync("site/styles/cards.css", "utf8");
+    expect(cards).toMatch(/^@layer properties \{/m);
+    expect(cards).toContain(".\\[\\&_svg\\]\\:max-w-full svg");
   });
 });
 

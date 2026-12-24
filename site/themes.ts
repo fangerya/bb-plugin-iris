@@ -1,21 +1,43 @@
-// Themes the playground offers: bb's default light and dark (from bb's own
-// stylesheet, switched with the dark class) and the Ayu themes bb ships.
-// swatch is only for the theme menu: the page itself reads the theme's CSS.
+// The themes the site offers. Iris Dark and Iris Light are the site's own (the front page is
+// always Iris Dark); the rest are what bb ships: its default light and dark (from bb's own
+// stylesheet, switched with the dark class) and the Ayu themes.
+// swatch is only for the theme pickers: the page itself reads the theme's CSS.
 import ayuDark from "./css/theme-ayu-dark.css";
 import ayuLight from "./css/theme-ayu-light.css";
 import ayuMirage from "./css/theme-ayu-mirage.css";
+import irisDark from "./css/theme-iris-dark.css";
+import irisLight from "./css/theme-iris-light.css";
 
 export const THEMES = {
+  "Iris Dark": { css: irisDark, dark: true, swatch: ["#0f1011", "#a4a7f8"] },
+  "Iris Light": { css: irisLight, dark: false, swatch: ["#ffffff", "#5b5fd6"] },
+  "bb Dark": { css: "", dark: true, swatch: ["oklch(19.5% 0 0)", "oklch(82% 0 0)"] },
+  "bb Light": { css: "", dark: false, swatch: ["oklch(100% 0 0)", "oklch(27% 0 0)"] },
   "Ayu Dark": { css: ayuDark, dark: true, swatch: ["#10141c", "#e6b450"] },
   "Ayu Mirage": { css: ayuMirage, dark: true, swatch: ["#242936", "#ffcc66"] },
   "Ayu Light": { css: ayuLight, dark: false, swatch: ["#fcfcfc", "#f29718"] },
-  "bb Dark": { css: "", dark: true, swatch: ["oklch(18% 0 0)", "oklch(82% 0 0)"] },
-  "bb Light": { css: "", dark: false, swatch: ["oklch(100% 0 0)", "oklch(27% 0 0)"] },
 } as const;
 
 export type ThemeName = keyof typeof THEMES;
+export const THEME_NAMES = Object.keys(THEMES) as ThemeName[];
 
-/** The theme a first visit gets: Ayu, whose colored accent shows how cards take on a theme. */
+/** The front page is dark by design, whatever theme the tools use. */
+export const LANDING_THEME: ThemeName = "Iris Dark";
+
+export const isTheme = (name: string | null | undefined): name is ThemeName => Boolean(name) && Object.hasOwn(THEMES, name as string);
+
+/** The theme a first visit gets on the components and playground pages: the site's own, light or dark by the system. */
 export function defaultTheme(): ThemeName {
-  return matchMedia("(prefers-color-scheme: light)").matches ? "Ayu Light" : "Ayu Dark";
+  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: light)").matches ? "Iris Light" : "Iris Dark";
+}
+
+/** Puts a theme on the page: its CSS, light or dark, and its name for the site's own tokens. */
+export function applyTheme(name: ThemeName) {
+  const t = THEMES[name];
+  const el = document.getElementById("bb-app-theme");
+  if (el && el.textContent !== t.css) el.textContent = t.css;
+  const root = document.documentElement;
+  root.classList.toggle("dark", t.dark);
+  root.style.colorScheme = t.dark ? "dark" : "light";
+  root.dataset.siteTheme = name.toLowerCase().replace(/\s+/g, "-");
 }
