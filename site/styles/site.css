@@ -10,6 +10,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @import "./cards.css";
+@import "./ui.css" layer(components);
 @import "./chrome.css" layer(components);
 @import "./landing.css" layer(components);
 @import "./docs.css" layer(components);
@@ -67,6 +68,7 @@
   --site-focus: var(--ring, var(--primary));
   --site-shadow: 0 0 0 1px var(--site-line), 0 8px 24px -8px rgb(0 0 0 / 0.28), 0 24px 64px -24px rgb(0 0 0 / 0.32);
   --site-nav-bg: color-mix(in oklab, var(--site-bg) 82%, transparent);
+  --site-scrim: rgb(0 0 0 / 0.5);
   --site-font: "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --site-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --site-nav-h: 72px;
@@ -115,6 +117,7 @@
   --site-btn-hover: #000000;
   --site-on-btn: #ffffff;
   --site-focus: #5b5fd6;
+  --site-scrim: rgb(0 0 0 / 0.28);
   --site-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 24px -8px rgb(0 0 0 / 0.12), 0 24px 64px -24px rgb(0 0 0 / 0.16);
 }
 @media (max-width: 1100px) {
@@ -162,7 +165,7 @@
 
 /* ------------------------------------------------------------------ shared pieces */
 @layer components {
-  .site { font-size: 15px; line-height: 24px; color: var(--site-t1); }
+  .site { isolation: isolate; font-size: 15px; line-height: 24px; color: var(--site-t1); }
   .site :where(a, button) { -webkit-tap-highlight-color: transparent; }
   .site :where(a, button, [role="tab"], [role="radio"], [role="option"], input, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--site-focus); outline-offset: 2px; border-radius: 6px; }
   .site-skip { position: fixed; left: 16px; top: -64px; z-index: 100; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--site-btn); color: var(--site-on-btn); font-size: 13px; font-weight: 510; }
@@ -208,5 +211,17 @@
 
   @media (prefers-reduced-motion: reduce) {
     .site *, .site *::before, .site *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  }
+}
+
+/* stage.html: the card set the front page frames, on a bare page in its own theme. */
+@layer components {
+  .stage { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-content: start; gap: 20px; height: 100vh; padding: 32px; overflow: hidden; }
+  .stage-card { min-width: 0; }
+  .stage-card:first-child { grid-row: span 2; }
+  .stage-card > [data-iris-root] { margin-block: 0; }
+  @media (max-width: 720px) {
+    .stage { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+    .stage-card:first-child { grid-row: auto; }
   }
 }

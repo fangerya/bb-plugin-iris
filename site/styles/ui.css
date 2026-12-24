@@ -1,0 +1,88 @@
+/* The controls built on shadcn's primitives (site/ui): dialog, command list, menu, popover, tabs
+   and the segmented control. Dialogs and popups render in portals on <body>, outside .site, so
+   each sets its own type and focus ring. */
+
+.ui-overlay { position: fixed; inset: 0; z-index: 90; background: var(--site-scrim); transition: opacity 0.16s var(--site-ease); }
+.ui-overlay[data-starting-style], .ui-overlay[data-ending-style] { opacity: 0; }
+
+.ui-dialog { position: fixed; left: 50%; top: 13vh; z-index: 91; display: flex; flex-direction: column; width: min(640px, calc(100vw - 24px)); max-height: 74vh; transform: translateX(-50%); overflow: hidden; border-radius: 14px; background: var(--site-raise); box-shadow: var(--site-shadow); color: var(--site-t1); font-family: var(--site-font); font-size: 14px; line-height: 20px; outline: none; transition: opacity 0.16s var(--site-ease), transform 0.16s var(--site-ease); }
+.ui-dialog[data-starting-style], .ui-dialog[data-ending-style] { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(0.985); }
+.ui-dialog-title, .ui-dialog-description { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(.ui-dialog, .ui-popup) :where(a, button, input, [tabindex]):focus-visible { outline: 2px solid var(--site-focus); outline-offset: 2px; border-radius: 6px; }
+
+/* ------------------------------------------------------------------ command list */
+.ui-command { display: flex; flex-direction: column; min-height: 0; }
+.ui-command-input { display: flex; flex-shrink: 0; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--site-line); }
+.ui-command-input > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--site-t3); }
+.ui-command-input input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--site-t1); font: inherit; font-size: 16px; letter-spacing: -0.005em; outline: none !important; }
+.ui-command-input input::placeholder { color: var(--site-t3); opacity: 1; }
+.ui-command-list { min-height: 0; max-height: min(424px, 58vh); padding: 6px; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 40px 6px; scrollbar-width: thin; scrollbar-color: var(--site-line-strong) transparent; outline: none; }
+.ui-command-group [cmdk-group-heading] { padding: 10px 10px 6px; font-size: 12px; line-height: 16px; font-weight: 510; color: var(--site-t3); }
+.ui-command-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 8px; color: var(--site-t2); cursor: default; user-select: none; }
+.ui-command-item > svg, .ui-command-item > .ui-swatch { flex-shrink: 0; }
+.ui-command-item > svg { width: 16px; height: 16px; color: var(--site-t3); }
+.ui-command-item[data-selected="true"] { background: var(--site-fill-2); color: var(--site-t1); }
+.ui-command-item[data-selected="true"] > svg { color: var(--site-t1); }
+.ui-command-item > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-command-shortcut { flex-shrink: 0; margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--site-t3); white-space: nowrap; }
+.ui-command-empty { padding: 44px 16px; text-align: center; color: var(--site-t3); }
+.ui-command-foot { display: flex; flex-shrink: 0; align-items: center; gap: 16px; height: 40px; padding: 0 14px; border-top: 1px solid var(--site-line); font-size: 12px; color: var(--site-t3); }
+.ui-command-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.ui-command-foot span:last-child { margin-left: auto; }
+
+/* ------------------------------------------------------------------ popups and menus */
+.ui-positioner { z-index: 80; outline: none; }
+.ui-popup { min-width: 200px; max-width: calc(100vw - 16px); border-radius: 10px; background: var(--site-raise); box-shadow: var(--site-shadow); color: var(--site-t1); font-family: var(--site-font); font-size: 13px; line-height: 20px; outline: none; transform-origin: var(--transform-origin); transition: opacity 0.12s var(--site-ease), transform 0.12s var(--site-ease); }
+.ui-popup[data-starting-style], .ui-popup[data-ending-style] { opacity: 0; transform: scale(0.97); }
+.ui-menu { max-height: var(--available-height); padding: 4px; overflow-y: auto; }
+.ui-menu-label { padding: 6px 8px 4px; font-size: 12px; line-height: 16px; font-weight: 510; color: var(--site-t3); }
+.ui-menu-item { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 6px; color: var(--site-t2); cursor: default; user-select: none; outline: none; }
+.ui-menu-item[data-highlighted] { background: var(--site-fill-2); color: var(--site-t1); }
+.ui-menu-check { display: inline-flex; margin-left: auto; padding-left: 12px; color: var(--site-t1); }
+.ui-menu-check svg { width: 14px; height: 14px; }
+/* A theme's two colors: its surface, and its accent in the corner. */
+.ui-swatch { position: relative; display: inline-block; width: 16px; height: 16px; overflow: hidden; border-radius: 999px; box-shadow: 0 0 0 1px var(--site-line-strong); }
+.ui-swatch i { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 999px; }
+
+/* ------------------------------------------------------------------ tabs */
+.ui-tabs-list { display: inline-flex; align-items: center; gap: 2px; }
+.ui-tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--site-t3); font-family: inherit; font-size: 13px; line-height: 1; font-weight: 510; cursor: pointer; transition: color 0.16s var(--site-ease), background-color 0.16s var(--site-ease); }
+.ui-tab:hover { color: var(--site-t1); }
+.ui-tab[data-active], .ui-tab[aria-selected="true"] { background: var(--site-fill-2); color: var(--site-t1); }
+.ui-tabs-panel { outline: none; }
+
+/* ------------------------------------------------------------------ segmented control */
+.ui-seg { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; height: 28px; padding: 2px; border-radius: 8px; background: var(--site-fill); box-shadow: inset 0 0 0 1px var(--site-line-soft); }
+.ui-seg-item { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 24px; min-width: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--site-t3); font-family: inherit; font-size: 12px; line-height: 1; font-weight: 510; cursor: pointer; transition: color 0.16s var(--site-ease), background-color 0.16s var(--site-ease); }
+.ui-seg-item:hover { color: var(--site-t1); }
+.ui-seg-item[aria-pressed="true"] { background: var(--site-raise-2); color: var(--site-t1); box-shadow: 0 0 0 1px var(--site-line), 0 1px 2px rgb(0 0 0 / 0.18); }
+
+/* ------------------------------------------------------------------ the phone menu: a full sheet */
+.ui-sheet { inset: 0; left: 0; top: 0; width: 100%; max-height: none; height: 100dvh; transform: none; border-radius: 0; background: var(--site-bg); box-shadow: none; overflow-y: auto; }
+.ui-sheet[data-starting-style], .ui-sheet[data-ending-style] { opacity: 0; transform: translateY(-6px); }
+.sheet-top { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; height: var(--site-nav-h); padding-inline: var(--site-pad); border-bottom: 1px solid var(--site-line); }
+.sheet-links { display: flex; flex-direction: column; padding: 12px var(--site-pad) 0; }
+.sheet-links a { display: flex; align-items: center; justify-content: space-between; height: 60px; border-bottom: 1px solid var(--site-line-soft); font-size: 22px; font-weight: 590; letter-spacing: -0.012em; color: var(--site-t1); }
+.sheet-links a svg { color: var(--site-t4); }
+.sheet-links a[aria-current="page"] { color: var(--site-t3); }
+.sheet-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: auto; padding: 32px var(--site-pad) 40px; font-size: 13px; line-height: 20px; color: var(--site-t3); }
+.sheet-foot .cmd { width: 100%; justify-content: space-between; }
+
+/* ------------------------------------------------------------------ the markup editor
+   A transparent textarea over a highlighted copy of its text. site/editor.tsx counts on the
+   22px line and the 16px padding. */
+.ed { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; font-family: var(--site-mono); font-size: 13px; line-height: 22px; font-feature-settings: normal; }
+.ed-gutter { flex-shrink: 0; width: 48px; padding: 16px 0; overflow: hidden; color: var(--site-t4); text-align: right; user-select: none; }
+.ed-gutter > div > div { height: 22px; padding-right: 16px; }
+.ed-gutter [data-on] { color: var(--site-t1); }
+.ed-gutter [data-off] { opacity: 0.45; }
+.ed-body { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.ed-layer { position: absolute; left: 0; top: 0; min-width: 100%; padding: 16px 20px 16px 0; pointer-events: none; }
+.ed-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 16px 20px 16px 0; overflow: auto; border: 0; background: transparent; color: transparent; caret-color: var(--site-t1); font: inherit; letter-spacing: 0; white-space: pre; tab-size: 2; resize: none; outline: none !important; scrollbar-width: thin; scrollbar-color: var(--site-line-strong) transparent; }
+.ed:focus-within .ed-gutter { color: var(--site-t3); }
+.ed-band { position: absolute; inset: 0; pointer-events: none; }
+.ed-mark { position: absolute; left: -48px; right: 0; height: 22px; background: var(--site-fill-2); }
+/* Lines the stream hasn't reached yet sit under a veil of the pane's own color. */
+.ed-rest { position: absolute; left: 0; right: 0; height: 4000px; background: var(--ed-veil, color-mix(in oklab, var(--site-bg) 62%, transparent)); z-index: 1; }
+.ed-layer { z-index: 0; }
+.ed-input { z-index: 2; }

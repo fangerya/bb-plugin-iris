@@ -1,5 +1,12 @@
 // The front page. Dark by design, and every card on it is live.
 import { InstallCommand } from "../chrome/install";
+import { STRIP_SAMPLE } from "../examples";
+import { encode } from "../share";
+import { Catalog } from "./catalog";
+import { Anywhere, Chapters, Safe } from "./chapters";
+import { Footer, Install } from "./install";
+import { Markup } from "./markup";
+import { Themes } from "./themes";
 import { Workspace } from "./workspace";
 
 export const COUNT = __IRIS_FAMILIES__.reduce((n, [, names]) => n + names.length, 0);
@@ -40,6 +47,14 @@ export function Landing() {
   return (
     <div className="landing">
       <Hero />
+      <Markup />
+      <Chapters />
+      <Themes />
+      <Anywhere />
+      <Catalog count={COUNT} />
+      <Safe />
+      <Install />
+      <Footer strip={`#/play?strip=${encode(STRIP_SAMPLE)}`} />
     </div>
   );
 }

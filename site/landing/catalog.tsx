@@ -1,0 +1,93 @@
+// The catalog section: every family as a chip, the family's components as a list, and the picked
+// component drawn live beside it. Names and counts are in the page from the start; summaries and
+// examples load with the catalog when the section comes near the screen.
+import { ArrowUpRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Entry } from "../docs/entries";
+import { Live, useNear } from "../live";
+import { rovingKeys } from "../roving";
+import { playLink } from "../share";
+
+type Docs = { find: (id: string) => Entry | null; first: (text: string) => string };
+
+export function Catalog({ count }: { count: number }) {
+  const families = __IRIS_FAMILIES__;
+  const [ref, near] = useNear<HTMLDivElement>("700px");
+  const [docs, setDocs] = useState<Docs | null>(null);
+  useEffect(() => {
+    if (!near) return;
+    let alive = true;
+    void import("../docs/entries").then((m) => alive && setDocs({ find: m.findEntry, first: m.firstSentence }));
+    return () => {
+      alive = false;
+    };
+  }, [near]);
+  // Planning opens first: ten cards that differ a lot from one another.
+  const [family, setFamily] = useState(() => Math.max(0, families.findIndex(([name]) => name === "Planning")));
+  const [at, setAt] = useState(0);
+  const names = families[family][1];
+  const name = names[Math.min(at, names.length - 1)];
+  const entry = docs?.find(name) ?? null;
+  const pick = (k: number) => {
+    setFamily(k);
+    setAt(0);
+  };
+  return (
+    <section className="sec" aria-labelledby="catalog-title">
+      <div className="wrap">
+        <div className="sec-head inset sec-head-row">
+          <h2 id="catalog-title">
+            {count} components in {families.length} families. <span>Each with a live example, its code and every prop.</span>
+          </h2>
+          <a className="btn btn-lg" href="#/components">
+            Browse them all
+          </a>
+        </div>
+        <div ref={ref} className="frame cat">
+          <div className="cat-families" role="radiogroup" aria-label="Family" onKeyDown={rovingKeys(family, families.length, pick)}>
+            {families.map(([f, list], k) => (
+              <button key={f} type="button" role="radio" aria-checked={k === family} tabIndex={k === family ? 0 : -1} className="cat-family" onClick={() => pick(k)}>
+                {f}
+                <span>{list.length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="cat-body">
+            <div className="cat-list" role="tablist" aria-label={`${families[family][0]} components`} aria-orientation="vertical" onKeyDown={rovingKeys(at, names.length, setAt)}>
+              {names.map((n, k) => (
+                <button key={n} type="button" role="tab" id={`cat-tab-${n}`} aria-selected={k === at} aria-controls="cat-panel" tabIndex={k === at ? 0 : -1} className="cat-item" onClick={() => setAt(k)}>
+                  <span className="mono">{n}</span>
+                  <span className="cat-item-sum">{docs ? docs.first(docs.find(n)?.summary ?? "") : ""}</span>
+                </button>
+              ))}
+            </div>
+            <div className="cat-panel" role="tabpanel" id="cat-panel" aria-labelledby={`cat-tab-${name}`}>
+              <div className="cat-head">
+                <p className="cat-sum">{entry ? entry.summary : "\u00a0"}</p>
+                <p className="cat-links">
+                  <a className="pane-link" href={`#/components/${name}`}>
+                    Props and code
+                    <ArrowUpRight size={13} aria-hidden="true" />
+                  </a>
+                  {entry ? (
+                    <a className="pane-link" href={playLink(entry.example)}>
+                      Edit in the playground
+                      <ArrowUpRight size={13} aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </p>
+              </div>
+              <div className="cat-stage">
+                {entry ? (
+                  <Live key={entry.id} source={entry.example} className="cat-live" />
+                ) : (
+                  <div className="card-wait" style={{ height: 240 }} aria-hidden="true" />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

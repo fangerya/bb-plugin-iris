@@ -1,87 +1,27 @@
-import * as React from "react"
-import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
-import { cn } from "@/site/lib/utils"
+// Popover (shadcn, on Base UI), drawn in the site's identity: the look lives in site/styles/ui.css.
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { cn } from "@/site/lib/utils";
 
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+function Popover(props: PopoverPrimitive.Root.Props) {
+  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+function PopoverTrigger(props: PopoverPrimitive.Trigger.Props) {
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-function PopoverContent({
-  className,
-  align = "center",
-  alignOffset = 0,
-  side = "bottom",
-  sideOffset = 4,
-  ...props
-}: PopoverPrimitive.Popup.Props &
-  Pick<
-    PopoverPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
+function PopoverContent({ className, align = "start", alignOffset = 0, side = "bottom", sideOffset = 6, ...props }: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Positioner
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        className="s:isolate s:z-50"
-      >
-        <PopoverPrimitive.Popup
-          data-slot="popover-content"
-          className={cn(
-            "s:z-50 s:flex s:w-72 s:origin-(--transform-origin) s:flex-col s:gap-2.5 s:rounded-lg s:bg-popover s:p-2.5 s:text-sm s:text-popover-foreground s:shadow-md s:ring-1 s:ring-foreground/10 s:outline-hidden s:duration-100 s:data-[side=bottom]:slide-in-from-top-2 s:data-[side=inline-end]:slide-in-from-left-2 s:data-[side=inline-start]:slide-in-from-right-2 s:data-[side=left]:slide-in-from-right-2 s:data-[side=right]:slide-in-from-left-2 s:data-[side=top]:slide-in-from-bottom-2 s:data-open:animate-in s:data-open:fade-in-0 s:data-open:zoom-in-95 s:data-closed:animate-out s:data-closed:fade-out-0 s:data-closed:zoom-out-95",
-            className
-          )}
-          {...props}
-        />
+      <PopoverPrimitive.Positioner align={align} alignOffset={alignOffset} side={side} sideOffset={sideOffset} className="ui-positioner">
+        <PopoverPrimitive.Popup data-slot="popover-content" className={cn("ui-popup", className)} {...props} />
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
-  )
-}
-
-function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="popover-header"
-      className={cn("s:flex s:flex-col s:gap-0.5 s:text-sm", className)}
-      {...props}
-    />
-  )
+  );
 }
 
 function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
-  return (
-    <PopoverPrimitive.Title
-      data-slot="popover-title"
-      className={cn("s:font-medium", className)}
-      {...props}
-    />
-  )
+  return <PopoverPrimitive.Title data-slot="popover-title" className={cn("sr", className)} {...props} />;
 }
 
-function PopoverDescription({
-  className,
-  ...props
-}: PopoverPrimitive.Description.Props) {
-  return (
-    <PopoverPrimitive.Description
-      data-slot="popover-description"
-      className={cn("s:text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-export {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-}
+export { Popover, PopoverContent, PopoverTitle, PopoverTrigger };

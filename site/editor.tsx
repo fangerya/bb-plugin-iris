@@ -37,8 +37,12 @@ export function highlight(src: string): string {
 
 export function CodeView({ source, className }: { source: string; className?: string }) {
   const html = useMemo(() => highlight(source), [source]);
-  return <pre className={`site-code ${className ?? ""}`} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <pre className={className ? `code ${className}` : "code"} dangerouslySetInnerHTML={{ __html: html }} />;
 }
+
+/** The editor's line height and top padding in px: site/styles/ui.css sets the same. */
+const LINE = 22;
+const PAD = 16;
 
 export type EditorApi = {
   /** Replaces all of the text as one edit the person can undo with Cmd+Z. */
@@ -53,10 +57,11 @@ function insert(a: HTMLTextAreaElement, from: number, to: number, text: string):
   return typeof document.execCommand === "function" && document.execCommand("insertText", false, text);
 }
 
-export function Editor({ value, onChange, label, api }: { value: string; onChange: (v: string) => void; label: string; api?: Ref<EditorApi> }) {
+export function Editor({ value, onChange, label, api, hint, mark = null, onLine }: { value: string; onChange: (v: string) => void; label: string; api?: Ref<EditorApi>; /** The id of the text that explains the keys. */ hint?: string; /** A line to light up, from 0. */ mark?: number | null; /** The line under the pointer, or null when it leaves. */ onLine?: (line: number | null) => void }) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const layer = useRef<HTMLPreElement | null>(null);
   const gutter = useRef<HTMLDivElement | null>(null);
+  const band = useRef<HTMLDivElement | null>(null);
   const html = useMemo(() => `${highlight(value)}\n`, [value]);
   const lines = useMemo(() => value.split("\n").length, [value]);
 
@@ -78,8 +83,17 @@ export function Editor({ value, onChange, label, api }: { value: string; onChang
     if (!a) return;
     if (layer.current) layer.current.style.transform = `translate(${-a.scrollLeft}px, ${-a.scrollTop}px)`;
     if (gutter.current) gutter.current.style.transform = `translateY(${-a.scrollTop}px)`;
+    if (band.current) band.current.style.transform = `translateY(${-a.scrollTop}px)`;
   };
-  useLayoutEffect(sync, [value]);
+  useLayoutEffect(sync, [value, mark]);
+
+  const onMove = onLine
+    ? (e: React.MouseEvent<HTMLTextAreaElement>) => {
+        const a = e.currentTarget;
+        const line = Math.floor((e.clientY - a.getBoundingClientRect().top - PAD + a.scrollTop) / LINE);
+        onLine(line >= 0 && line < lines ? line : null);
+      }
+    : undefined;
 
   // Tab indents the lines a selection touches by two spaces and Shift+Tab outdents them.
   // Escape, then Tab, moves focus on, as in most code editors (the hint below says so).
@@ -126,31 +140,41 @@ export function Editor({ value, onChange, label, api }: { value: string; onChang
   };
 
   return (
-    <div className="site-editor">
-      <div className="site-editor-gutter" aria-hidden>
+    <div className="ed" data-marked={mark === null ? undefined : ""}>
+      <div className="ed-gutter" aria-hidden="true">
         <div ref={gutter}>
           {Array.from({ length: lines }, (_, k) => (
-            <div key={k}>{k + 1}</div>
+            <div key={k} data-on={mark === k ? "" : undefined} data-off={mark !== null && k > mark ? "" : undefined}>
+              {k + 1}
+            </div>
           ))}
         </div>
       </div>
-      <div className="site-editor-body">
-        <pre ref={layer} className="site-code site-editor-layer" aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="ed-body">
+        {mark === null ? null : (
+          <div ref={band} className="ed-band" aria-hidden="true">
+            <div className="ed-mark" style={{ top: PAD + mark * LINE }} />
+            <div className="ed-rest" style={{ top: PAD + (mark + 1) * LINE }} />
+          </div>
+        )}
+        <pre ref={layer} className="code ed-layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />
         <textarea
           ref={area}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onScroll={sync}
           onKeyDown={onKeyDown}
+          onMouseMove={onMove}
+          onMouseLeave={onLine ? () => onLine(null) : undefined}
           onBlur={() => (escaped.current = false)}
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
           wrap="off"
-          className="site-editor-input"
+          className="ed-input"
           aria-label={label}
-          aria-describedby="site-editor-hint"
+          aria-describedby={hint}
         />
       </div>
     </div>

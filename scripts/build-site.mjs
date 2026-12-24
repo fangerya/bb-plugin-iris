@@ -23,14 +23,24 @@ const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 
 const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
 
 // The component count comes from the catalog itself, so the description never goes stale.
-const catalog = await build({ absWorkingDir: root, entryPoints: ["core/catalog/index.ts"], bundle: true, write: false, format: "esm", platform: "neutral", logLevel: "warning" });
-const { CATALOG } = await import(`data:text/javascript;base64,${Buffer.from(catalog.outputFiles[0].text).toString("base64")}`);
-const families = new Map();
-for (const c of CATALOG) families.set(c.group, [...(families.get(c.group) ?? []), c.name]);
+const catalog = await build({
+  absWorkingDir: root,
+  stdin: { contents: `export { CATALOG, GROUPS } from "./core/catalog/index.ts"; export { KIT } from "./core/react-kit.ts"; export { BB_SOURCES } from "./core/bb-data.ts";`, resolveDir: root, loader: "ts" },
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "neutral",
+  logLevel: "warning",
+});
+const { CATALOG, GROUPS, KIT, BB_SOURCES } = await import(`data:text/javascript;base64,${Buffer.from(catalog.outputFiles[0].text).toString("base64")}`);
+// Families in the catalog's own order, for the front page and the command palette.
+const families = GROUPS.map((g) => [g, CATALOG.filter((c) => c.group === g).map((c) => c.name)]).filter(([, names]) => names.length);
+// Every page the components browser has: [id, name, family, other names it answers to].
+const index = [...families.flatMap(([g, names]) => names.map((n) => [n, n, g, CATALOG.find((c) => c.name === n).aliases ?? []])), ...KIT.map((k) => [`react-${k.name}`, k.name, "React kit", []])];
 
 // zod: the views' RPC schemas, which the site's SDK stand-in never validates (site/zod-shim.ts).
 const alias = { "@get-bb/plugin-sdk/app": "./site/sdk-shim.tsx", sonner: "./site/sonner-shim.ts", zod: "./site/zod-shim.ts" };
-const define = { __BB_PLUGIN_ID__: '"iris"', __IRIS_VERSION__: JSON.stringify(version), __IRIS_FAMILIES__: JSON.stringify([...families]), "process.env.NODE_ENV": '"production"' };
+const define = { __BB_PLUGIN_ID__: '"iris"', __IRIS_VERSION__: JSON.stringify(version), __IRIS_FAMILIES__: JSON.stringify(families), __IRIS_INDEX__: JSON.stringify(index), __IRIS_BB_SOURCES__: JSON.stringify(BB_SOURCES.map((x) => `bb:${x.name}`)), "process.env.NODE_ENV": '"production"' };
 const shared = { absWorkingDir: root, bundle: true, format: "esm", jsx: "automatic", loader: { ".css": "text", ".json": "json" }, alias, define, legalComments: "none", logLevel: "warning" };
 
 // app: the site. stage: the small page the front page frames to show one card set in any theme.
