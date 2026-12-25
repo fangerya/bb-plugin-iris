@@ -19,18 +19,20 @@ const now = Date.now();
 const SAMPLE_BB: Record<string, unknown> = {
   thread: { id: "thr_demo", title: "Ship the onboarding redesign", status: "active", waitingOnYou: false, queued: 0, branch: "onboarding-redesign", context: { used: 412_000, window: 1_000_000, percent: 41.2, model: "claude-opus", estimated: false, categories: [{ label: "Messages", tokens: 301_000 }, { label: "Tools", tokens: 64_000 }, { label: "System", tokens: 47_000 }] }, cost: { amount: 4.82, currency: "USD" } },
   threads: [
-    { id: "thr_a", title: "Onboarding: welcome screens", status: "idle", waitingOnYou: false, queuedWork: "none", updatedAt: now - 120_000, branch: "onboarding-welcome" },
-    { id: "thr_b", title: "Onboarding: permissions step", status: "active", waitingOnYou: false, queuedWork: "none", updatedAt: now - 15_000, branch: "onboarding-permissions" },
-    { id: "thr_c", title: "Review: onboarding copy", status: "idle", waitingOnYou: true, queuedWork: "waiting", updatedAt: now - 600_000, branch: null },
+    { id: "thr_a", title: "Onboarding: welcome screens", status: "idle", waitingOnYou: false, queuedWork: "none", updatedAt: now - 120_000, branch: "onboarding-welcome", spans: [{ from: now - 205 * 60_000, to: now - 148 * 60_000, state: "working" }, { from: now - 148 * 60_000, to: now - 117 * 60_000, state: "waiting" }, { from: now - 117 * 60_000, to: now - 71 * 60_000, state: "working" }, { from: now - 71 * 60_000, to: null, state: "idle" }] },
+    { id: "thr_b", title: "Onboarding: permissions step", status: "active", waitingOnYou: false, queuedWork: "none", updatedAt: now - 15_000, branch: "onboarding-permissions", spans: [{ from: now - 196 * 60_000, to: now - 171 * 60_000, state: "working" }, { from: now - 171 * 60_000, to: now - 128 * 60_000, state: "failed" }, { from: now - 128 * 60_000, to: now - 96 * 60_000, state: "working" }, { from: now - 64 * 60_000, to: null, state: "working" }] },
+    { id: "thr_c", title: "Review: onboarding copy", status: "idle", waitingOnYou: true, queuedWork: "waiting", updatedAt: now - 600_000, branch: null, spans: [{ from: now - 68 * 60_000, to: now - 27 * 60_000, state: "working" }, { from: now - 27 * 60_000, to: null, state: "waiting" }] },
   ],
   waiting: [{ threadId: "thr_c", threadTitle: "Review: onboarding copy", own: false, kind: "question", title: "Keep the short welcome line or the long one?", since: now - 600_000 }],
   usage: [
-    { provider: "claude-code", plan: "Max", label: "Current session", usedPercent: 38, resetsAt: new Date(now + 3 * 3_600_000).toISOString(), spentUsd: null, limitUsd: null },
-    { provider: "claude-code", plan: "Max", label: "Weekly limit", usedPercent: 61, resetsAt: new Date(now + 4 * 86_400_000).toISOString(), spentUsd: null, limitUsd: null },
+    { provider: "claude-code", plan: "Max", label: "Current session", usedPercent: 72, resetsAt: new Date(now + 134 * 60_000).toISOString(), spentUsd: null, limitUsd: null },
+    { provider: "claude-code", plan: "Max", label: "Weekly limit", usedPercent: 31, resetsAt: new Date(now + 4 * 86_400_000).toISOString(), spentUsd: null, limitUsd: null },
+    { provider: "codex", plan: "Pro", label: "5-hour limit", usedPercent: 12, resetsAt: new Date(now + 251 * 60_000).toISOString(), spentUsd: null, limitUsd: null },
   ],
   machines: [
-    { name: "Studio Mac", status: "connected", lastSeenAt: now - 4000 },
-    { name: "Build server", status: "connected", lastSeenAt: now - 9000 },
+    { id: "host_studio", name: "Studio Mac", status: "connected", lastSeenAt: now - 4000, kind: "desktop", threads: 3 },
+    { id: "host_build", name: "Build server", status: "connected", lastSeenAt: now - 9000, kind: "server", threads: 1 },
+    { id: "host_laptop", name: "Travel laptop", status: "disconnected", lastSeenAt: now - 26 * 3_600_000, kind: "laptop", threads: 0 },
   ],
   terminals: [
     { id: "term_web", title: "npm run dev", status: "running", exitCode: null, cwd: "~/checkout-service", createdAt: now - 1_800_000, output: "\u001b[32m✓\u001b[0m Ready in 1.2s\n\u001b[2m○ Local:   http://localhost:3000\u001b[0m\n GET /checkout 200 in 41ms\n GET /api/cart 200 in 12ms\n" },
@@ -224,9 +226,13 @@ export function experimental_useAppPanel() {
   return { openTab: () => toast("In bb, this opens the card in a side panel.") } as never;
 }
 
-export async function experimental_copyToClipboard(text: string) {
-  await navigator.clipboard?.writeText(text);
-  toast("Copied");
+export async function experimental_copyToClipboard({ text }: { text: string }) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ---------- host components ----------

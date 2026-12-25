@@ -132,7 +132,7 @@ function Examples({ onPick }: { onPick: (text: string, kind: Kind) => void }) {
                 {f.entries
                   .filter((e) => e.kind === "iris")
                   .map((e) => (
-                    <CommandItem key={e.id} value={e.name} keywords={[f.name, ...e.aliases]} onSelect={pick(e.example)}>
+                    <CommandItem key={e.id} value={e.name} keywords={[f.name, e.name.replace(/([a-z])([A-Z])/g, "$1 $2"), ...e.aliases]} onSelect={pick(e.example)}>
                       <span className="mono">{e.name}</span>
                     </CommandItem>
                   ))}

@@ -9,13 +9,16 @@ Iris has well over a hundred components: layout, charts, data grids, diagrams, c
 The agent writes a short `iris` code block in its reply, and bb draws it as a card while the reply streams in. Before sending, the agent checks the block with the `iris_check` tool, which reads the files it loads, moves every input to its extremes and returns an outline of what you will see.
 
 - Sliders, toggles and pickers recompute the card in place.
+- Ask what is going on and see your whole bb: pull requests with what blocks each, what happened while you were away, everything that waits on you, plan limits, machines, branches and a timeline of the threads.
+- Review a change in the chat: comment on a line, accept or reject each part, and the whole review lands in your message.
+- A step that needs you comes as a command you can run with a click, after you have read it and confirmed the folder and machine. It never runs by itself. The app your agent just built opens in a card, at phone, tablet and desktop size.
 - Pin up to five live cards beside the conversation, each showing how old it is. The agent's status card keeps itself current: the thread's state, what waits on you, the threads it started, context and cost, plus the agent's steps and ETA, marked when they go stale. A "2 pinned" chip above the composer opens them, and bb's home page shows every thread's pins. A pin can alert you when its condition turns true (a toast and the thread marked unread; bb offers plugins no phone push).
 - Copy any card as an image: a PNG in your theme, ready to paste.
 - Click any image in a card or a picker to open it full screen, zoom in, and browse the rest of the card's images or the whole thread's. In a picker you can choose the design you are looking at.
 - Screenshots and clips that any agent links in a reply show as thumbnails above it, even in threads that never learned Iris. A click opens them full size, and before and after pairs open side by side. The `mediaStrip` setting turns it off.
 - Open a CSV, TSV, JSON Lines, HAR, CPU profile, lcov.info, JSON or `.iris` file with Iris from a file tab's Open with menu, and it draws as a data grid, network waterfall, flame graph, coverage report, JSON tree or card. bb's own preview stays the default.
 - The agent can read back what you set in its cards, so a slider or a pick doesn't need asking twice.
-- Buttons put text in your message, and `iris_ask` opens a picker that waits for your answer, like ask mode: the agent's recommendations to choose from, each with its evidence and risk, a ranked checklist, design variants in a live preview, a color with its contrast, marks on a screenshot, comments on a spec, or a list to put in order.
+- Buttons put text in your message, and `iris_ask` opens a picker that waits for your answer, like ask mode: the agent's recommendations to choose from, each with its evidence and risk, a ranked checklist, design variants in a live preview, a color with its contrast, marks on a screenshot, comments on a spec, options compared in plain words, or a list to put in order.
 - A live card re-reads its files every 2 seconds, so a running job's log, progress or test results fill in as they land.
 - `load("bb:...")` reads bb's own data for the card's thread: its context use, the threads it started, its pull request, commits and changes, plan usage, machines and plugins.
 - The live project cards (changes, commits, pull request, threads and environments) update the moment bb reports a change, and make no requests while nothing changes.

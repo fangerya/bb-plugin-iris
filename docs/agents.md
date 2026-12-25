@@ -42,6 +42,9 @@ A broken part shows a readable error with an **Ask to fix** button while the res
 `iris_ask` opens a rich picker that waits for the person's answer, like bb's own ask mode. It can hold:
 
 - the agent's recommendations to choose from, each opening to its evidence and risk, with a note per item and a "Build 3" button ([Proposals](https://vburojevic.github.io/bb-plugin-iris/#/Proposals));
+- options compared in plain words, with the risks, the effort and how easily each is undone ([Tradeoffs](https://vburojevic.github.io/bb-plugin-iris/#/Tradeoffs));
+- a code change to comment on, accept or reject part by part ([DiffReview](https://vburojevic.github.io/bb-plugin-iris/#/DiffReview));
+- motion to feel side by side ([MotionCurve](https://vburojevic.github.io/bb-plugin-iris/#/MotionCurve));
 - ranked checklists with badges ([Checklist](https://vburojevic.github.io/bb-plugin-iris/#/Checklist));
 - design variants you flip through in a large preview ([Variants](https://vburojevic.github.io/bb-plugin-iris/#/Variants));
 - a color with its contrast ([ColorInput](https://vburojevic.github.io/bb-plugin-iris/#/ColorInput));

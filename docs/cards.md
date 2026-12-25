@@ -7,6 +7,9 @@ What every card does in a thread, beyond its own content: how it fits narrow and
 **On this page**
 
 - [Ask for a card](#ask-for-a-card)
+- [Review a change](#review-a-change)
+- [Run a command](#run-a-command)
+- [Try the app](#try-the-app)
 - [Take a card to the browser](#take-a-card-to-the-browser)
 - [Tables at every width](#tables-at-every-width)
 - [Images open full screen](#images-open-full-screen)
@@ -17,6 +20,29 @@ What every card does in a thread, beyond its own content: how it fits narrow and
 ## Ask for a card
 
 **Show as an Iris card**, in a message's menu, asks the agent to redo that answer as a card. Select part of a message first to ask about just that part. The composer has the same command.
+
+## Review a change
+
+[DiffReview](https://vburojevic.github.io/bb-plugin-iris/#/DiffReview) shows a change you can answer line by line. Without a patch it reads the thread's own branch, live.
+
+- Click a line number, or drag over a range, to comment on it. Accept or reject each part of the change, and add one note for the whole.
+- **Add review to message** puts it all in your composer as text the agent can follow: the file and line, the line quoted, your comment and what you rejected. Nothing is sent until you send it.
+- In a waiting picker, the same review is your answer.
+- It never changes a file. The agent does that, after it reads your review.
+
+## Run a command
+
+When a step needs you, an agent can show it as a [Command](https://vburojevic.github.io/bb-plugin-iris/#/Command): the whole command, what it does and what it risks.
+
+1. **Run** opens a question with the full command, the folder and the machine, as bb reports them.
+2. **Run** again starts it in a new terminal in that thread. Its output shows in the card.
+3. **Stop** ends it, and **Open terminal** shows it in bb.
+
+A command never runs by itself, and never twice from one confirmation. Reloading the page shows the run you started and starts nothing. A command that isn't written out in the card, such as one read from a file, can only be copied. The rest is on [Security](security.md#commands).
+
+## Try the app
+
+[AppPreview](https://vburojevic.github.io/bb-plugin-iris/#/AppPreview) shows a running web app in the card at phone, tablet and desktop size, with a field for the path. It loads after you click **Load**, from this machine's own addresses or an address written in the card.
 
 ## Take a card to the browser
 

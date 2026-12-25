@@ -34,7 +34,7 @@ A running job's log, progress or test results fill in as they land. Cards on the
 
 ## bb's own data
 
-Cards read bb's own live data with `load("bb:<source>")`, scoped to the card's thread (its project and the threads it started), and draw it with any component. `iris_check` reads the real values, so the agent sees what the card will.
+Cards read bb's own live data with `load("bb:<source>")`, scoped to the card's thread (its project and the threads it started) unless a source says otherwise, and draw it with any component. `iris_check` reads the real values, so the agent sees what the card will.
 
 ```iris
 <let t={load("bb:thread")} />
@@ -59,16 +59,31 @@ The live project components read bb themselves and need no `load`:
 | Source | What it returns |
 |---|---|
 | `bb:thread` | This thread: title, status, waiting on you, queued messages, context window use (tokens, percent, model, categories), cost |
-| `bb:threads` | Threads this thread started; `?scope=project` for the project's top-level threads; `?usage=1` adds context and cost |
-| `bb:waiting` | What waits on you in this thread and the threads it started: questions, approvals and pickers, with their titles |
+| `bb:threads` | Threads this thread started; `?scope=project` for the project's top-level threads; `?usage=1` adds context and cost; `?timeline=1` adds when each worked, waited on you or failed, for the 24 latest |
+| `bb:waiting` | What waits on you in this thread and the threads it started: questions, approvals and pickers, with their titles. `?scope=all` lists every thread in every project, oldest first, with its project; [Inbox](https://vburojevic.github.io/bb-plugin-iris/#/Inbox) draws it |
+| `bb:prs` | The repository's pull requests through the GitHub CLI: state, checks with the failing names, review, conflicts. `?state=all`, `?author=@me`, `?label=bug`, `?limit=50` |
+| `bb:since` | What happened in this project since you last looked. `?since=21:40`, `?since=2h` or an ISO time asks from then |
 | `bb:usage` | Plan usage windows per provider: used percent, resets at, spend and limit |
 | `bb:pr` | This branch's pull request: state, checks, review, mergeability |
 | `bb:commits` | This branch's commits since its base, ahead and behind |
 | `bb:changes` | Files changed on this branch, uncommitted included, with line counts |
+| `bb:graph` | The project's checked-out branches since they left the base, with what each is ahead and behind; [`<GitGraph>`](https://vburojevic.github.io/bb-plugin-iris/#/GitGraph) draws it |
 | `bb:environments` | The project's worktrees with their threads, changed files and pull requests |
-| `bb:machines` | bb machines and whether they're connected |
+| `bb:machines` | bb machines, whether they're connected, and how many threads run on each |
 | `bb:plugins` | Installed plugins and their health |
 | `bb:terminals` | This thread's terminals: title, status, exit code; `?output=1` adds the tail of what each prints, for a live `<Logs>` |
+
+### Pull requests
+
+`bb:prs` runs `gh pr list` in the thread's checkout on the machine bb runs on, with your own `gh` sign-in, and asks GitHub at most every 30 seconds. Without `gh`, or signed out, the card says so and what to do. For a checkout on another machine it lists the pull requests bb already follows for the project's worktrees, and says that too. [PullRequests](https://vburojevic.github.io/bb-plugin-iris/#/PullRequests) draws it; [PullRequest](https://vburojevic.github.io/bb-plugin-iris/#/PullRequest) stays the one for this branch.
+
+### What "last looked" means
+
+[CatchUp](https://vburojevic.github.io/bb-plugin-iris/#/CatchUp) and `bb:since` start from the last sign of you before your latest absence of an hour or more. A sign is a message you sent in this thread, or a thread of this project that you opened (bb's read mark). Ten minutes after you come back, the card still covers the time you were away. With no such sign it goes back 24 hours and says so.
+
+- It covers this project's threads and the ones this thread started. Threads you already opened after they finished or failed are left out, unless you ask for a time yourself.
+- Landed means merged pull requests and this branch's commits.
+- Decided comes only from the agent, in `items`: bb keeps no record of decisions.
 
 ## When a refresh fails
 

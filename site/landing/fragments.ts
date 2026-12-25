@@ -146,6 +146,113 @@ export const STRIP_REPLY = `Quiet hours are in. Settings has the new row, and th
 - Phone width: \`shots/inbox-phone.webp\`
 - The empty state for Reports: shots/empty-state.webp`;
 
+// ---------- your whole bb ----------
+
+export const PULLS = `<Card title="Pull requests" icon="git-pull-request">
+  <PullRequests state="all" />
+</Card>`;
+
+export const AWAY = `<Card title="While you were away" icon="history">
+  <CatchUp />
+</Card>`;
+
+export const INBOX = `<Card title="Waiting on you" icon="inbox">
+  <Inbox />
+</Card>`;
+
+export const LIMITS = `<Card title="Plan usage" icon="gauge">
+  <UsageLimits />
+</Card>`;
+
+export const MACHINES = `<Card title="Machines" icon="server">
+  <Machines items={[
+    { name: "Studio Mac", threadLimit: 6, cpu: 41, memory: { used: "38 GB", total: "64 GB" }, disk: { used: "1.4 TB", total: "2 TB" } },
+    { name: "Build server", threadLimit: 8, cpu: 87, memory: { used: "71 GB", total: "128 GB" }, disk: { used: "920 GB", total: "1 TB" } },
+  ]} />
+</Card>`;
+
+export const TIMELINE = `<Card title="How the work ran" icon="chart-gantt">
+  <ThreadTimeline />
+</Card>`;
+
+export const BRANCHES = `<Card title="Where the branches stand" icon="git-fork">
+  <GitGraph commits={[
+    { sha: "9c1d2ab4", parents: ["7e40f13c"], subject: "Highlight matches in results", author: "Ada", at: "${hour(-2)}", refs: ["HEAD -> feature/search"] },
+    { sha: "b27f6e01", parents: ["4d88c512", "c03a7be9"], subject: "Merge fix/empty-cart", author: "Lin", at: "${hour(-4)}", refs: ["main"] },
+    { sha: "e5512f7a", parents: ["1fa09be3"], subject: "Try a sidebar layout", author: "Sam", at: "${hour(-6)}", refs: ["spike/sidebar"] },
+    { sha: "7e40f13c", parents: ["4d88c512"], subject: "Add the search index", author: "Ada", at: "${hour(-7)}" },
+    { sha: "c03a7be9", parents: ["4d88c512"], subject: "Fix the total on empty carts", author: "Lin", at: "${hour(-8)}" },
+    { sha: "4d88c512", parents: ["1fa09be3"], subject: "Release 2.3.0", author: "Lin", at: "${hour(-24)}", refs: ["tag: v2.3.0"] },
+    { sha: "1fa09be3", parents: ["88e1c0d5"], subject: "Faster cold start", author: "Sam", at: "${hour(-31)}" },
+  ]} />
+</Card>`;
+
+// ---------- proof, review and one click away ----------
+
+export const CLAIMS = `<Card title="Is the setup guide right?" icon="scan-search">
+  <Claims items={[
+    { claim: "The server reads \`PORT\` from the environment", verdict: "confirmed", evidence: "src/server.ts:14" },
+    { claim: "Uploads are limited to 10 MB", verdict: "refuted", correction: "The limit is 25 MB since version 3.2", evidence: "src/upload.ts:31" },
+    { claim: "Every route needs a session", verdict: "partly", note: "All but \`/health\` and \`/metrics\`" },
+    { claim: "Backups run every night", verdict: "unproven", note: "No schedule in the repository" },
+  ]} />
+</Card>`;
+
+const night = (k: number, result: string, min: number, extra = "") => `{ at: "${day(-k)}T02:00", result: "${result}", duration: "${min}m"${extra} }`;
+
+export const RUNS = `<Card title="Nightly jobs" icon="moon">
+  <RunHistory runs={{
+    "End to end tests": [
+      ${[9, 8, 7, 6, 5, 4].map((k) => night(k, k === 7 ? "failed" : "passed", 11 + (k % 2))).join(", ")},
+      ${night(3, "failed", 15, ', note: "Move sessions to the new store"')}, ${night(2, "failed", 14)}, ${night(1, "failed", 15)},
+    ],
+    "Database backup": [
+      ${[9, 8, 7, 6, 5, 4, 3, 2, 1].map((k) => night(k, "passed", 3)).join(", ")},
+    ],
+  }} />
+</Card>`;
+
+export const DIFF_REVIEW = `<Card title="Round discounts to the cent" icon="git-compare">
+  <DiffReview patch={\`diff --git a/src/cart.ts b/src/cart.ts
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -12,6 +12,7 @@ export function total(cart: Cart): number {
+   const subtotal = sum(cart.items);
+-  const discount = cart.coupon ? subtotal * cart.coupon.rate : 0;
++  const rate = cart.coupon?.rate ?? 0;
++  const discount = Math.round(subtotal * rate);
+   const shipping = shippingFor(cart);
+   return subtotal - discount + shipping;
+ }
+\`} />
+</Card>`;
+
+export const TRADEOFFS = `<state approach="" />
+<Card title="Sending the sign-up emails" icon="scale">
+  <Tradeoffs bind="approach" options={[
+    { name: "Background queue", recommended: true, why: ["Sign-up answers at once", "Failed emails are retried"], risks: "One more process to watch", effort: "About a day", undo: "Easy: send inline again", when: "Volume keeps growing" },
+    { name: "Send inline", why: "Nothing new to run", risks: ["A slow provider slows sign-up", "A failed email is lost"], effort: "An hour", undo: "Nothing to undo", when: "Only a few emails a day" },
+  ]} />
+</Card>`;
+
+export const COMMAND = `<Card title="One step left" icon="square-terminal">
+  <Command what="Applies the two pending migrations to the local database." risk="Changes data">npm run db:migrate -- --env local</Command>
+</Card>`;
+
+export const APP = `<Card title="The new orders page" icon="app-window">
+  <AppPreview url="http://localhost:3000" path="/orders" device="phone" height={360} />
+</Card>`;
+
+export const WORK = `<Card title="Checkout redesign" icon="workflow">
+  <WorkGraph tasks={[
+    { id: "spec", title: "Agree the flow", state: "done", estimate: "4h" },
+    { id: "form", title: "Payment form", state: "running", estimate: "1d", after: ["spec"] },
+    { id: "copy", title: "Error messages", estimate: "3h", after: ["spec"] },
+    { id: "e2e", title: "End-to-end tests", estimate: "1d", after: ["form"] },
+    { id: "ship", title: "Release", estimate: "2h", after: ["e2e", "copy"] },
+  ]} />
+</Card>`;
+
 /** The chart height the themed set starts from; the stage then sets the one at which both columns end level. */
 export const THEMED_CHART = 216;
 

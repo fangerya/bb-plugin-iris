@@ -171,15 +171,54 @@ export const GRIDS: Grid[] = [
 </Card>`,
       },
       {
-        lead: "Put things in order.",
-        rest: "Drag a row, or use the arrows.",
-        source: `<state order={["sync", "export", "widget"]} />
-<Card title="What ships first" icon="arrow-up-down" status="Waiting on you" state="waiting">
-  <Rank bind="order" label="Order the 2.5 work" options={[
-    { value: "sync", label: "Fix sync after relaunch", detail: "Blocks the Mac release" },
-    { value: "export", label: "CSV export", detail: "Waits on the file picker" },
-    { value: "widget", label: "Widget on iPad", detail: "Claimed, not shown yet" },
-  ]} />
+        lead: "Review a change.",
+        rest: "Comment on a line, accept or reject each part.",
+        source: `<Card title="Round discounts to the cent" icon="git-compare" status="Waiting on you" state="waiting">
+  <DiffReview patch={\`diff --git a/src/cart.ts b/src/cart.ts
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -12,5 +12,6 @@ total
+   const subtotal = sum(cart.items);
+-  const discount = subtotal * cart.coupon.rate;
++  const rate = cart.coupon?.rate ?? 0;
++  const discount = Math.round(subtotal * rate);
+   const shipping = shippingFor(cart);
+   return subtotal - discount + shipping;
+ }
+\`} />
+</Card>`,
+      },
+    ],
+  },
+  {
+    id: "bb",
+    cells: [
+      {
+        lead: "Every pull request.",
+        rest: "What blocks each one, what needs you first.",
+        source: `<Card title="Pull requests" icon="git-pull-request" state="live" status="Live">
+  <PullRequests state="all" />
+</Card>`,
+      },
+      {
+        lead: "While you were away.",
+        rest: "What waits, failed, landed and still runs.",
+        source: `<Card title="While you were away" icon="history">
+  <CatchUp />
+</Card>`,
+      },
+      {
+        lead: "Plan limits.",
+        rest: "How much is used, and whether your pace lasts.",
+        source: `<Card title="Plan usage" icon="gauge" state="live" status="Live">
+  <UsageLimits />
+</Card>`,
+      },
+      {
+        lead: "How the work ran.",
+        rest: "A lane per thread, with what waited on you.",
+        source: `<Card title="How the work ran" icon="chart-gantt">
+  <ThreadTimeline />
 </Card>`,
       },
     ],
@@ -227,4 +266,4 @@ export const THEMED = `<Card title="Checkout p95" subtitle="Last 8 releases" ico
 export const THEME_STRIP = ["bb Light", "Ayu Mirage", "bb Dark"];
 
 /** The contact sheet above the atlas: cards that read as shapes even when small. The phone's sheet shows the first eight. */
-export const OVERVIEW = ["Chart", "Flamegraph", "GeoHeatmap", "Graph", "TestHistory", "Compare", "Waterfall", "Heatmap", "FunctionPlot", "Scene", "Screens", "ErDiagram"];
+export const OVERVIEW = ["Chart", "Flamegraph", "GeoHeatmap", "Treemap", "GitGraph", "TestHistory", "Compare", "Waterfall", "Graph", "Heatmap", "FunctionPlot", "ErDiagram"];

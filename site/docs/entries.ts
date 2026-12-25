@@ -63,7 +63,7 @@ export function findEntry(id: string): Entry | null {
 }
 
 /** The index opens on these: cards that show the range, drawn larger than the family tiles below them. */
-export const OPENING: Entry[] = ["Chart", "Decision", "Tests", "Plan", "Flamegraph", "Forecast", "DataGrid", "Heatmap"].map((id) => findEntry(id)).filter((e): e is Entry => e !== null);
+export const OPENING: Entry[] = ["Chart", "Decision", "Tests", "DiffReview", "PullRequests", "GitGraph", "Flamegraph", "DataGrid"].map((id) => findEntry(id)).filter((e): e is Entry => e !== null);
 
 export const FAMILIES: { name: string; entries: Entry[] }[] = [...GROUPS, REACT_FAMILY].map((name) => ({ name, entries: ENTRIES.filter((e) => e.family === name) })).filter((f) => f.entries.length);
 

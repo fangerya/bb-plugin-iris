@@ -35,6 +35,13 @@ The person reads a card once, at a glance, often on a phone. Everything they nee
 - Phone width: cards fill the width, a `<Row>` wraps its items onto new lines when they run out of room, and a table that doesn't fit becomes one block per row. Avoid fixed widths.
 - Before sending: run iris_check (or `bb iris check`), read the outline as the person will see it, and fix every warning.
 
+## Cards that read bb, and steps for the person
+- These read bb live with no data from you: PullRequests, CatchUp, Inbox, UsageLimits, Machines, ThreadTimeline, GitGraph, and DiffReview without a patch (this branch against its base). Don't collect the same facts by hand first.
+- A step only the person can do goes in a Command: write the command out as its text, say in `what` what it does and in `risk` what it could cost. It never runs by itself; they read it, confirm the folder and machine, and watch it. A command built from an expression, a spread or a file can only be copied. Never put a secret in one.
+- Run everything you can run yourself. Command is for what needs their hands, not a way to hand work over.
+- A dev server they should try goes in an AppPreview with its `url` written out. Start the server first.
+- EnvCheck takes names and whether each is set, never values.
+
 ## File cards
 Write a card's markup to a file (for example `$BB_THREAD_STORAGE/status.iris`) and put `::iris{file="$BB_THREAD_STORAGE/status.iris"}` on its own line in a reply: the card draws inline and follows the file, re-read every 3 s while it shows. `iris_examples(["Recipes"])` has this pattern, a Variants picker, and setting a card's inputs.
 

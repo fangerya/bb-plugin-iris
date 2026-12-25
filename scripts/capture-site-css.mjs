@@ -4,7 +4,7 @@
 // base and component styles, without bb's own utilities: see scripts/site-css.mjs),
 // Iris's own stylesheet as bb compiled it, and the Ayu themes. Saves them to
 // site/css/ so building the site never needs bb.
-//   PW=<path to playwright> BB_URL=http://127.0.0.1:38886 node scripts/capture-site-css.mjs
+//   PW=<path to playwright> BB_URL=http://127.0.0.1:<dev bb port> node scripts/capture-site-css.mjs
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,7 +16,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "site", "css");
 mkdirSync(out, { recursive: true });
 const pw = createRequire(import.meta.url)(process.env.PW ?? "playwright");
-const base = process.env.BB_URL ?? "http://127.0.0.1:38886";
+// No default: it must be a dev bb, never the one somebody works in.
+const base = process.env.BB_URL;
+if (!base) {
+  console.error("Set BB_URL to a dev bb, for example BB_URL=http://127.0.0.1:48886");
+  process.exit(2);
+}
 
 const browser = await pw.chromium.launch();
 const page = await (await browser.newContext()).newPage();

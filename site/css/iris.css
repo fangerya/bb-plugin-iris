@@ -177,7 +177,9 @@
   :where([data-bb-plugin-scope-iris]) .ml-auto, :where([data-bb-plugin-scope-iris]).ml-auto { margin-left: auto; }
   :where([data-bb-plugin-scope-iris]) .line-clamp-2, :where([data-bb-plugin-scope-iris]).line-clamp-2 { -webkit-line-clamp: 2; -webkit-box-orient: vertical; display: -webkit-box; overflow: hidden; }
   :where([data-bb-plugin-scope-iris]) .line-clamp-3, :where([data-bb-plugin-scope-iris]).line-clamp-3 { -webkit-line-clamp: 3; -webkit-box-orient: vertical; display: -webkit-box; overflow: hidden; }
+  :where([data-bb-plugin-scope-iris]) .\!block, :where([data-bb-plugin-scope-iris]).\!block { display: block !important; }
   :where([data-bb-plugin-scope-iris]) .\!inline, :where([data-bb-plugin-scope-iris]).\!inline { display: inline !important; }
+  :where([data-bb-plugin-scope-iris]) .\!table, :where([data-bb-plugin-scope-iris]).\!table { display: table !important; }
   :where([data-bb-plugin-scope-iris]) .\[display\:-webkit-box\], :where([data-bb-plugin-scope-iris]).\[display\:-webkit-box\] { display: -webkit-box; }
   :where([data-bb-plugin-scope-iris]) .block, :where([data-bb-plugin-scope-iris]).block { display: block; }
   :where([data-bb-plugin-scope-iris]) .contents, :where([data-bb-plugin-scope-iris]).contents { display: contents; }
@@ -1305,7 +1307,9 @@
   :where([data-bb-plugin-scope-iris]) .duration-150, :where([data-bb-plugin-scope-iris]).duration-150 { --tw-duration: .15s; transition-duration: 0.15s; }
   :where([data-bb-plugin-scope-iris]) .duration-200, :where([data-bb-plugin-scope-iris]).duration-200 { --tw-duration: .2s; transition-duration: 0.2s; }
   :where([data-bb-plugin-scope-iris]) .duration-300, :where([data-bb-plugin-scope-iris]).duration-300 { --tw-duration: .3s; transition-duration: 0.3s; }
+  :where([data-bb-plugin-scope-iris]) .ease-in, :where([data-bb-plugin-scope-iris]).ease-in { --tw-ease: var(--ease-in); transition-timing-function: var(--ease-in); }
   :where([data-bb-plugin-scope-iris]) .ease-in-out, :where([data-bb-plugin-scope-iris]).ease-in-out { --tw-ease: var(--ease-in-out); transition-timing-function: var(--ease-in-out); }
+  :where([data-bb-plugin-scope-iris]) .ease-out, :where([data-bb-plugin-scope-iris]).ease-out { --tw-ease: var(--ease-out); transition-timing-function: var(--ease-out); }
   :where([data-bb-plugin-scope-iris]) .outline-none, :where([data-bb-plugin-scope-iris]).outline-none { --tw-outline-style: none; outline-style: none; }
   :where([data-bb-plugin-scope-iris]) .select-none, :where([data-bb-plugin-scope-iris]).select-none { user-select: none; }
   :where([data-bb-plugin-scope-iris]) .\[-webkit-box-orient\:vertical\], :where([data-bb-plugin-scope-iris]).\[-webkit-box-orient\:vertical\] { -webkit-box-orient: vertical; }
@@ -1332,7 +1336,7 @@
 }
   :where([data-bb-plugin-scope-iris]) .group-hover\:opacity-100:is(:where(.group):hover *), :where([data-bb-plugin-scope-iris]).group-hover\:opacity-100:is(:where(.group):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/block\:opacity-100:is(:where(.group\/block):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/block\:opacity-100:is(:where(.group\/block):hover *) { opacity: 1; }
   :where([data-bb-plugin-scope-iris]) .group-hover\/cell\:opacity-0:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/cell\:opacity-0:is(:where(.group\/cell):hover *) { opacity: 0; }
-  :where([data-bb-plugin-scope-iris]) .group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/open\:opacity-100:is(:where(.group\/open):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/open\:opacity-100:is(:where(.group\/open):hover *) { opacity: 1; }
+  :where([data-bb-plugin-scope-iris]) .group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/line\:opacity-100:is(:where(.group\/line):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/line\:opacity-100:is(:where(.group\/line):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/open\:opacity-100:is(:where(.group\/open):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/open\:opacity-100:is(:where(.group\/open):hover *) { opacity: 1; }
   :where([data-bb-plugin-scope-iris]) .group-hover\/scrub\:h-2:is(:where(.group\/scrub):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/scrub\:h-2:is(:where(.group\/scrub):hover *) { height: calc(var(--spacing) * 2); }
   :where([data-bb-plugin-scope-iris]) .group-hover\/scrub\:scale-100:is(:where(.group\/scrub):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/scrub\:scale-100:is(:where(.group\/scrub):hover *) { --tw-scale-x: 100%; --tw-scale-y: 100%; --tw-scale-z: 100%; scale: var(--tw-scale-x) var(--tw-scale-y); }
   :where([data-bb-plugin-scope-iris]) .group-hover\/thumb\:scale-\[1\.03\]:is(:where(.group\/thumb):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/thumb\:scale-\[1\.03\]:is(:where(.group\/thumb):hover *) { scale: 1.03; }
