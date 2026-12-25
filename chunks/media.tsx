@@ -5,7 +5,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
-import { Glyph, OpenImage, OpenImageCorner, Shimmer, cn, imageError, inkFor, num, str, useEnv, useLoadedImage, useLoadedImages, useTone, type ImageState } from "@iris/ui";
+import { Glyph, OpenImage, OpenImageCorner, Shimmer, cn, imageError, inkFor, num, str, useEnv, useLoadedImage, useLoadedImages, useTone, useWidth, type ImageState } from "@iris/ui";
 import { isPendingValue } from "../core/evaluate";
 import {
   type Hotspot,
@@ -31,18 +31,7 @@ import { loadTile, useGeocode, usePhoto, useWebLookups, type GeoState } from "./
 
 // ---------- shared pieces ----------
 
-export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
+export { useWidth };
 
 export function ImageProblem({ state, src }: { state: ImageState; src: string }) {
   return (

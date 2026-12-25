@@ -21,6 +21,7 @@ import { imageError, literalStrings, useLoadedImage, useLoadedImages } from "./f
 import { useWipeDrag } from "./wipe";
 import { rovingTarget, useRovingGroup } from "./roving";
 import { useNow, usePausableInterval } from "./timers";
+import { useWidth } from "./use-width";
 import { hostBindsKeys, useQuestionHost } from "./question-host";
 
 export type { GlSlot } from "./gl";
@@ -31,7 +32,7 @@ export { Chip, Glyph, InlineError, literalStrings, Prose, Shimmer, cn, fmt, hexC
 export { renderElementValue, renderNodes, renderValue, runCells };
 export { AppFrame, OpenImage, OpenImageCorner, findComponent, options, same, useBound, useLoadedImage, useLoadedImages, useTone };
 export { inkOn, toneColor, useWipeDrag };
-export { rovingTarget, useNow, usePausableInterval, useRovingGroup };
+export { rovingTarget, useNow, usePausableInterval, useRovingGroup, useWidth };
 export { hostBindsKeys, useQuestionHost };
 export type { QuestionHost } from "./question-host";
 
@@ -78,6 +79,7 @@ export const CHUNK_API = {
   get rovingTarget() { return rovingTarget; },
   get useNow() { return useNow; },
   get usePausableInterval() { return usePausableInterval; },
+  get useWidth() { return useWidth; },
   get useQuestionHost() { return useQuestionHost; },
   get hostBindsKeys() { return hostBindsKeys; },
 };

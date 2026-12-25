@@ -11,10 +11,10 @@ const pw = createRequire(import.meta.url)(process.env.PW ?? "playwright");
 // A separate dev bb (its own --data-dir and port), never your everyday one.
 const BASE = process.env.BB_URL ?? "http://127.0.0.1:48886";
 const [thread, out] = process.argv.slice(2);
-const W = 1200, H = 1000, DPR = 2, FPS = 60, STEP = 1000 / FPS;
+const W = 1200, H = 1000, DPR = 2.5, FPS = 60, STEP = 1000 / FPS;
 // Each frame takes this much real time; CSS animations run at STEP/REAL speed, so every frame is
 // exactly one 60 fps step of animation time however long the capture itself takes.
-const REAL = 280;
+const REAL = Number(process.env.REAL_MS ?? 400);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -69,6 +69,8 @@ await evaluate(`(() => {
   const style = document.createElement("style");
   style.textContent = 'button[aria-label="Scroll to latest event"]{display:none!important}';
   document.head.appendChild(style);
+  // Notices about this machine's own connections are not part of the thread.
+  for (const e of document.querySelectorAll("main *, [role=main] *")) if (!e.children.length && /^MCP server .* sign in again$/.test(e.textContent.trim())) { let row = e; while (row.parentElement && row.parentElement.getBoundingClientRect().height <= row.getBoundingClientRect().height + 16) row = row.parentElement; row.style.display = "none"; }
   let x = -200, y = -200, s = 1;
   const put = () => (c.style.transform = "translate(" + (x - 5) + "px," + (y - 3) + "px) scale(" + s + ")");
   addEventListener("mousemove", (e) => { x = e.clientX; y = e.clientY; put(); }, true);
@@ -152,9 +154,11 @@ const w2 = L.cards.find((c) => c.title === whatIf.title) ?? L.cards[1];
 const r = w2.ranges[0];
 await moveTo(thumbX(r, r.v), r.y, 0.7);
 await press();
-await moveTo(thumbX(r, r.max), r.y, 1.3);
+// To the end it is farther from, then back.
+const up = r.v < (r.min + r.max) / 2;
+await moveTo(thumbX(r, up ? r.max : r.min), r.y, 1.3);
 await idle(18);
-await moveTo(thumbX(r, r.min + (r.max - r.min) * 0.3), r.y, 1.0);
+await moveTo(thumbX(r, r.min + (r.max - r.min) * (up ? 0.3 : 0.7)), r.y, 1.0);
 await release();
 await idle(36);
 // 3. Scroll to the decision and tune its weights: the ranking moves.

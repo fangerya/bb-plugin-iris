@@ -7,6 +7,7 @@
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { literalStrings, sampleUrl, useEnv } from "@iris/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SampleClip } from "../core/players";
 import type { FolderFilesResult, RpcContract } from "../shared/rpc";
 
 export type FileUrlState =
@@ -140,9 +141,11 @@ export async function fetchBytes(url: string, cap: number, signal?: AbortSignal)
   return buf;
 }
 
+type Sample = SampleClip | "font";
+
 /** A bundled sample as an object URL (so it seeks without range requests); kept for the page's life. */
 const samples = new Map<string, Promise<string>>();
-export function sampleObjectUrl(name: "clip" | "font"): Promise<string> {
+export function sampleObjectUrl(name: Sample): Promise<string> {
   let p = samples.get(name);
   if (!p) {
     p = fetch(sampleUrl(name))
@@ -155,7 +158,7 @@ export function sampleObjectUrl(name: "clip" | "font"): Promise<string> {
 }
 
 /** Resolves to a sample's object URL while mounted. */
-export function useSample(name: "clip" | "font", enabled: boolean): string | null {
+export function useSample(name: Sample, enabled: boolean): string | null {
   const [url, setUrl] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => {

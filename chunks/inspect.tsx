@@ -2,8 +2,8 @@
 // ErDiagram and QueryPlan. Parsing lives in core/http.ts, core/schema.ts and
 // core/queryplan.ts; these views only draw. Colors come from the palette.
 
-import { Chip, Glyph, InlineError, Shimmer, cn, num, str, useEnv, useRovingGroup } from "@iris/ui";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Chip, Glyph, InlineError, Shimmer, cn, num, str, useEnv, useRovingGroup, useWidth } from "@iris/ui";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { isPendingValue, toText } from "../core/evaluate";
 import { formatBytes } from "../core/format";
 import { type Exchange, type Phase, type PhaseKind, PHASES, RESOURCE_TYPES, type ResourceType, type WaterfallRow, isSecretHeader, mask, maskUrl, normalizeExchange, normalizeWaterfall, readBody, statusTone, ticks, toCurl } from "../core/http";
@@ -18,21 +18,6 @@ const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(i
 function Problems({ list, what }: { list: string[]; what: string }) {
   if (!list.length) return null;
   return <InlineError error={new Error(`${list[0]}${list.length > 1 ? ` (and ${list.length - 1} more)` : ""}`)} context={what} />;
-}
-
-function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setW(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
 }
 
 export function ms(n: number | null | undefined): string {

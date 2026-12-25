@@ -192,6 +192,34 @@
 [data-iris-snapshot] [data-iris-snapshot-skip] {
   display: none !important;
 }
+/* The menu of a block with no card frame (ui/menu-spot.ts): beside the block, shown while the pointer or focus is in
+   it, or on a line of its own above it. Never over the block, which may hold anything there. */
+[data-iris-root] .iris-block-menu {
+  display: flex;
+  justify-content: flex-end;
+  /* Takes the block's own top margin, so the line costs little room. */
+  margin-top: -8px;
+}
+[data-iris-root] .iris-block-menu .iris-tools {
+  box-shadow: none;
+}
+@media (hover: hover) {
+  [data-iris-root] .iris-block-menu[data-spot="beside"] {
+    position: absolute;
+    top: 0;
+    left: 100%;
+    margin: 0;
+    /* Padding, not a margin: the pointer stays inside the block on its way to the menu. */
+    padding-left: 4px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  [data-iris-root]:hover > .iris-block-menu,
+  [data-iris-root] > .iris-block-menu:focus-within,
+  [data-iris-root] > .iris-block-menu:has([aria-expanded="true"], [data-pinned]) {
+    opacity: 1;
+  }
+}
 [data-iris-root] .iris-card .iris-tools {
   box-shadow: none;
   background: transparent;

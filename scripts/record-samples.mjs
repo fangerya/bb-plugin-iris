@@ -1,6 +1,6 @@
-// Records the sample videos the website's player components show, frame by frame:
-//   site/samples/clips/onboarding.mp4            VideoPlayer, 2560 x 1440
-//   site/samples/clips/before.mp4, after.mp4     VideoCompare, 1920 x 1080
+// Records the sample videos the player components show in the gallery and on the website, frame by frame:
+//   assets/samples/clips/onboarding.mp4            VideoPlayer, 2560 x 1440
+//   assets/samples/clips/before.mp4, after.mp4     VideoCompare, 1920 x 1080
 // Every frame is a lossless picture of scripts/sample-clips.html at an exact moment, so the videos are a
 // true 60 fps whatever the machine is doing.
 //
@@ -67,7 +67,7 @@ for (const name of names) {
       await page.close();
     }),
   );
-  const dir = join(ROOT, "site/samples/clips");
+  const dir = join(ROOT, "assets/samples/clips");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${name}.mp4`);
   // bt709 is written into the file, so players show the page's own colors. A keyframe every half second keeps

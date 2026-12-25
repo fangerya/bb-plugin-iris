@@ -52,7 +52,7 @@ The playground is the real gallery with bb's SDK swapped for a stand-in (`site/`
 |---|---|
 | `node scripts/build-site.mjs` | Builds the site into `site-dist/` |
 | `scripts/capture-site-css.mjs` | Refreshes bb's CSS from a running bb |
-| `node scripts/record-samples.mjs` | Redraws the videos the player components show on the website (`site/samples/clips/`): 60 fps, frame by frame, from `scripts/sample-clips.html` |
+| `node scripts/record-samples.mjs` | Redraws the videos the player components show in the gallery and on the website (`assets/samples/clips/`): 60 fps, frame by frame, from `scripts/sample-clips.html` |
 | `scripts/record-demo.mjs`, then `scripts/encode-demo.sh <framesDir>` | Re-records the demo video (`docs/demo.mp4` and its poster) frame by frame from a separate dev bb |
 
 ## The README's pictures

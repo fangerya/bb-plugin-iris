@@ -69,9 +69,6 @@ const stageJs = entry("site/stage.tsx");
 
 // The plugin's own chunks load at runtime; the .gz and .br copies are for bb's server, not GitHub Pages.
 await cp(join(root, "dist", "lazy"), join(out, "c"), { recursive: true, filter: (src) => !/\.(gz|br)$/.test(src) });
-// Without a thread, a player falls back to the plugin's small test clip; the site plays its own instead.
-const { samples } = JSON.parse(await readFile(join(root, "dist", "lazy", "manifest.json"), "utf8"));
-await cp(join(root, "site", "samples", "clips", "onboarding.mp4"), join(out, "c", samples.clip));
 const css = (name) => readFile(join(root, "site", "css", name), "utf8");
 /** Minified and content-hashed; returns the file name index.html links. */
 async function stylesheet(name, text) {
@@ -96,6 +93,7 @@ const siteCss = await stylesheet("site", await readFile(tailwindOut, "utf8"));
 await cp(join(root, "assets", "icon.svg"), join(out, "icon.svg"));
 await cp(join(root, "site", "favicon.svg"), join(out, "favicon.svg"));
 await cp(join(root, "site", "samples"), join(out, "samples"), { recursive: true });
+await cp(join(root, "assets", "samples", "clips"), join(out, "samples", "clips"), { recursive: true });
 await cp(join(root, "core", "parse.ts"), join(out, "samples", "parse.ts"));
 await cp(join(root, "docs", "social-preview.png"), join(out, "social-preview.png"));
 

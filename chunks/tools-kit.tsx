@@ -1,8 +1,8 @@
 // Small pieces the "tools" chunk views share: saved per-component memory,
 // container width, buttons and a compact error line.
 
-import { Glyph, cn, useEnv, useNow as useSharedNow } from "@iris/ui";
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Glyph, cn, useEnv, useNow as useSharedNow, useWidth } from "@iris/ui";
+import { useCallback, type ReactNode, type RefObject } from "react";
 import type { ElementNode } from "../core/ast";
 
 /**
@@ -31,19 +31,7 @@ export function hash(v: unknown): string {
 }
 
 /** The element's content width, kept current. 0 until measured. */
-export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    setW(Math.round(el.getBoundingClientRect().width));
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
+export { useWidth };
 
 /** The time, re-read every `ms` while the window shows (and `ref`, when given, is on screen); a hidden tab costs nothing. */
 export function useNow(ms: number, ref?: RefObject<Element | null>): number {

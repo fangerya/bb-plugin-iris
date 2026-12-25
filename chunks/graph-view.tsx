@@ -3,7 +3,7 @@
 // with a pinch or the buttons, drag nodes, click one for its detail.
 
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Glyph, Prose, Shimmer, cn, num, str, toneColor, useEnv, useRovingGroup } from "@iris/ui";
+import { Glyph, Prose, Shimmer, cn, num, str, toneColor, useEnv, useRovingGroup, useWidth } from "@iris/ui";
 import { isPendingValue, signature, toText } from "../core/evaluate";
 import type { ViewProps } from "../ui/render";
 import { force, layered } from "./graph";
@@ -110,15 +110,7 @@ export function GraphView({ props }: ViewProps) {
   const [layoutKind, setLayoutKind] = useState<"layered" | "force">(str(props.layout) === "force" ? "force" : "layered");
   const LAYOUTS = ["layered", "force"] as const;
   const layoutTabs = useRovingGroup({ count: LAYOUTS.length, active: LAYOUTS.indexOf(layoutKind), onMove: (k) => setLayoutKind(LAYOUTS[k]) });
-  const box = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(640);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(240, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [box, width] = useWidth(640, 240);
   // Left to right unless asked otherwise; top to bottom on a phone, where width is short.
   const asked = ["LR", "TB", "RL", "BT"].includes(str(props.direction) ?? "") ? (str(props.direction) as "LR" | "TB" | "RL" | "BT") : null;
   const dir = asked ?? (width < 520 ? "TB" : "LR");

@@ -24,7 +24,7 @@ export const PLAYERS = [
       title: p.str("Caption"),
     },
     children: "none",
-    example: `<VideoPlayer src="$BB_THREAD_STORAGE/onboarding.mp4" fps={24} chapters={[
+    example: `<VideoPlayer src="$BB_THREAD_STORAGE/onboarding.mp4" fps={60} chapters={[
   { at: 0, title: "Welcome" }, { at: 4, title: "Sign in" }, { at: 8, title: "First run" },
 ]} notes={[
   { at: 2.5, text: "Logo fades in late" },
@@ -50,7 +50,7 @@ export const PLAYERS = [
       title: p.str("Caption"),
     },
     children: "none",
-    example: `<VideoCompare offset={0.4} videos={[
+    example: `<VideoCompare offset={0.4} fps={60} videos={[
   { src: "$BB_THREAD_STORAGE/before.mp4", label: "main" },
   { src: "$BB_THREAD_STORAGE/after.mp4", label: "This branch" },
 ]} notes={[{ at: 1.5, text: "Sheet opens late", tone: "warn" }]} />`,

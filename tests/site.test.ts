@@ -368,7 +368,7 @@ describe("site sample videos", () => {
   const examples = CATALOG.map((c) => c.example).filter((e) => e.includes(".mp4"));
 
   it("plays a file of the site for every video the examples name", () => {
-    expect(readdirSync("site/samples/clips").filter((f) => !f.startsWith(".")).sort()).toEqual([...CLIPS].sort());
+    expect(readdirSync("assets/samples/clips").filter((f) => !f.startsWith(".")).sort()).toEqual([...CLIPS].sort());
     expect(examples.length).toBeGreaterThan(0);
     for (const e of examples) {
       const played = withClips(e, "https://site.test/clips/");

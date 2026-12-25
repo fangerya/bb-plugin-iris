@@ -1,7 +1,7 @@
 // The components and helpers an iris-react app imports from "iris". Runs
 // inside the sandboxed frame with the frame's own React. Every name here is
 // listed in core/react-kit.ts, which documents it for agents.
-import { Children, Component, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Children, Component, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import {
   Activity, ArrowDown, ArrowDownRight, ArrowRight, ArrowUp, ArrowUpRight, Ban, Bell, Bolt, Bot, Calculator, Calendar, ChartBar, ChartLine, Check,
   ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ChevronUp, Circle, CircleAlert, CircleCheck, CircleX, Clock, Code, Copy, Cpu, Database,
@@ -541,9 +541,11 @@ export function Chart({ data, x, y, type = "line", stacked = false, height = 180
   const box = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(560);
   const [hover, setHover] = useState<number | null>(null);
-  useEffect(() => {
+  // Before the first paint, so the chart never draws at a guessed width.
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    if (el.clientWidth) setWidth(Math.max(120, el.clientWidth));
     const ro = new ResizeObserver(() => setWidth(Math.max(120, el.clientWidth)));
     ro.observe(el);
     return () => ro.disconnect();

@@ -1,8 +1,8 @@
 // Math: TeX typeset by KaTeX, loaded on demand. FunctionPlot: y = f(x) curves
 // drawn as SVG, sampled through the interpreter, with sliders for parameters.
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Shimmer, cn, fmt, loadChunk, loadStyle, num, str, toneColor, useEnv } from "@iris/ui";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Shimmer, cn, fmt, loadChunk, loadStyle, num, str, toneColor, useEnv, useWidth } from "@iris/ui";
 import { isFnValue, isPendingValue, toText } from "../core/evaluate";
 import { hasDelimiters, splitMath } from "../core/math";
 import type { ViewProps } from "../ui/render";
@@ -118,19 +118,6 @@ function pair(v: unknown): [number, number] | null {
   return a != null && b != null && b > a ? [a, b] : null;
 }
 
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [w, setW] = useState(560);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(220, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
-
 const SPOTS = [
   { dx: 8, dy: -8, anchor: "start" },
   { dx: -8, dy: -8, anchor: "end" },
@@ -152,7 +139,7 @@ export function FunctionPlotView({ props }: ViewProps) {
   const env = useEnv();
   const { palette } = env;
   const clip = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const [ref, width] = useWidth();
+  const [ref, width] = useWidth(560, 220);
   const [hoverX, setHoverX] = useState<number | null>(null);
   // True while the readout follows the keyboard, so only those moves are read aloud.
   const [keyed, setKeyed] = useState(false);

@@ -21,6 +21,7 @@ import {
   stepFrame,
   type Chapter,
   type TimedNote,
+  sampleClip,
 } from "../core/players";
 import type { ViewProps } from "../ui/render";
 import { errorText, fetchBytes, leaseLapsed, probe, useFileUrl, useSample, type FileUrlState } from "./file-access";
@@ -52,7 +53,7 @@ export function Caption({ title, name, sample, right }: { title?: string; name: 
 /** Where a media element's source comes from, its failure in words, and recovery from a lapsed lease. */
 export function useMediaSource(src: string | undefined, sampleKind: "clip" | "synth") {
   const [file, renew] = useFileUrl(src);
-  const clip = useSample("clip", file.status === "sample" && sampleKind === "clip");
+  const clip = useSample(sampleClip(src), file.status === "sample" && sampleKind === "clip");
   const synth = useMemo(() => (file.status === "sample" && sampleKind === "synth" ? synthUrl() : null), [file.status, sampleKind]);
   const url = file.status === "ok" ? file.url : file.status === "sample" ? (sampleKind === "clip" ? clip : synth) : null;
   const [failure, setFailure] = useState<string | null>(null);

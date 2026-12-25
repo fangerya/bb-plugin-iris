@@ -181,17 +181,6 @@
 /* It is 4px wider than its column on each side and padded back by as much: cards keep their place, and the
    1px outline they draw outside their box (a card's ring, a picked option's border) is no longer cut off. */
 .cell-art { margin-top: auto; margin-inline: -4px; padding-inline: 4px; overflow: hidden; scroll-padding-bottom: 96px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); }
-/* A block without a card frame keeps its menu in a row of its own above it on a touch screen, where no hover can
-   bring it up. Above a cropped fragment that row reads as a stray box, and the links beside each fragment lead to
-   the same places, so the fragments leave it out. So does the markup section, where a card drawn only through
-   its first lines has no frame yet and the row would sit alone in the stage; the playground keeps it.
-   Cards with a frame keep their menu in the header.
-   (important: the row's display is set outside the layers, which would otherwise win.) */
-@media (hover: none) {
-  .cell-live > [data-iris-root] > [data-iris-snapshot-skip],
-  .cat-live > [data-iris-root] > [data-iris-snapshot-skip],
-  .split-live > [data-iris-root] > [data-iris-snapshot-skip] { display: none !important; }
-}
 /* The plugin's file viewer, sized to its cell instead of a tab. */
 /* (important: the preview's tab-sized height is set outside the layers, which would otherwise win.) */
 .cell-art .site-open-preview { height: calc(100% - 8px) !important; margin-top: 8px; border-radius: 12px; }

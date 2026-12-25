@@ -19,6 +19,7 @@ import { usePalette, raisedSurface } from "./palette";
 import { alpha } from "./surface";
 import { pinFromCard, unpin, usePins } from "./pin-store";
 import { loadChunk } from "./chunks";
+import { useMenuSpot } from "./menu-spot";
 import { CardMenu, type MenuItem } from "./card-menu";
 import type { PinsContract } from "../shared/pins-rpc";
 import { collectCardImages } from "../core/card-images";
@@ -314,6 +315,9 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
     />
   );
   const empty = useMemo(() => !program.nodes.some((n) => n.kind !== "text" || n.value.trim()), [program]);
+  // A Card holds the menu in its header. While nothing has parsed there may still be one coming, so the menu waits.
+  const loose = !rootCard && !empty && tools !== null;
+  const [menuBox, spot] = useMenuSpot(frame, loose);
   let body: ReactNode;
   if (empty) body = <div className="iris-shimmer h-24 rounded-[14px]" aria-label="Loading card" />;
   else
@@ -332,7 +336,7 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
         className="iris-root @container/iris group/iris relative my-2 min-w-0 text-foreground"
         style={{ ["--iris-accent" as string]: palette.accent, ["--iris-spectrum" as string]: palette.accent, ["--iris-raised" as string]: raisedSurface(palette) }}
       >
-        {!rootCard && tools ? <div data-iris-snapshot-skip="" className="pointer-events-none absolute -top-1 right-0 z-[2] rounded-md bg-card/95 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/iris:pointer-events-auto group-hover/iris:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[data-pinned]]:pointer-events-auto has-[[data-pinned]]:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:static [@media(hover:none)]:mb-1.5 [@media(hover:none)]:flex [@media(hover:none)]:justify-end [@media(hover:none)]:bg-transparent [@media(hover:none)]:opacity-100">{tools}</div> : null}
+        {loose ? <div ref={menuBox} data-iris-snapshot-skip="" data-spot={spot} className="iris-block-menu">{tools}</div> : null}
         {showSource ? <SourceView source={source} onClose={() => setShowSource(false)} /> : body}
         {!streaming && program.error ? <InlineError error={new IrisError(program.error.message, program.error.start, program.error.end)} context="Syntax" /> : null}
         {!streaming && !program.error && program.incomplete ? <InlineError error={new IrisError("The block ended before every tag was closed")} /> : null}

@@ -3,7 +3,7 @@
 // core/evidence.ts; these only draw them, in the theme's tone colors.
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Chip, Glyph, OpenImage, OpenImageCorner, Shimmer, cn, imageError, num, str, useEnv, useLoadedImages, usePausableInterval, useRovingGroup, useWipeDrag, type ImageState } from "@iris/ui";
+import { Chip, Glyph, OpenImage, OpenImageCorner, Shimmer, cn, imageError, num, str, useEnv, useLoadedImages, usePausableInterval, useRovingGroup, useWidth, useWipeDrag, type ImageState } from "@iris/ui";
 import { isPendingValue } from "../core/evaluate";
 import {
   type AcceptanceCell,
@@ -25,19 +25,6 @@ import {
 } from "../core/evidence";
 import type { Tone } from "../ui/palette";
 import type { ViewProps } from "../ui/render";
-
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);

@@ -16,8 +16,8 @@
 .iris-site-markdown a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .iris-site-markdown strong { font-weight: 600; }
 
-/* The menu of a block with no card frame floats over the block's top right corner, on top of whatever is there (a
-   Rank's "Drag to reorder"). Everything in it but "Copy as image" is on the page already, so the site leaves it out. */
+/* A block with no card frame has its menu beside it, or on a line of its own above it. Everything in that menu but
+   "Copy as image" is on the page already, so the site leaves it and its line out. */
 [data-iris-root] > [data-iris-snapshot-skip]:has(> .iris-tools) { display: none; }
 
 /* A live card's breathing edge fades out before the corners instead of stopping short of them. */

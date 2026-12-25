@@ -54,7 +54,6 @@
   :where([data-bb-plugin-scope-iris]) .bottom-1\/2, :where([data-bb-plugin-scope-iris]).bottom-1\/2 { bottom: 50%; }
   :where([data-bb-plugin-scope-iris]) .bottom-2, :where([data-bb-plugin-scope-iris]).bottom-2 { bottom: calc(var(--spacing) * 2); }
   :where([data-bb-plugin-scope-iris]) .bottom-3, :where([data-bb-plugin-scope-iris]).bottom-3 { bottom: calc(var(--spacing) * 3); }
-  :where([data-bb-plugin-scope-iris]) .bottom-5, :where([data-bb-plugin-scope-iris]).bottom-5 { bottom: calc(var(--spacing) * 5); }
   :where([data-bb-plugin-scope-iris]) .bottom-\[-0\.5rem\], :where([data-bb-plugin-scope-iris]).bottom-\[-0\.5rem\] { bottom: -0.5rem; }
   :where([data-bb-plugin-scope-iris]) .bottom-\[-0\.75rem\], :where([data-bb-plugin-scope-iris]).bottom-\[-0\.75rem\] { bottom: -0.75rem; }
   :where([data-bb-plugin-scope-iris]) .bottom-\[-3px\], :where([data-bb-plugin-scope-iris]).bottom-\[-3px\] { bottom: -3px; }
@@ -77,7 +76,6 @@
   :where([data-bb-plugin-scope-iris]) .z-10, :where([data-bb-plugin-scope-iris]).z-10 { z-index: 10; }
   :where([data-bb-plugin-scope-iris]) .z-20, :where([data-bb-plugin-scope-iris]).z-20 { z-index: 20; }
   :where([data-bb-plugin-scope-iris]) .z-40, :where([data-bb-plugin-scope-iris]).z-40 { z-index: 40; }
-  :where([data-bb-plugin-scope-iris]) .z-50, :where([data-bb-plugin-scope-iris]).z-50 { z-index: 50; }
   :where([data-bb-plugin-scope-iris]) .z-\[1\], :where([data-bb-plugin-scope-iris]).z-\[1\] { z-index: 1; }
   :where([data-bb-plugin-scope-iris]) .z-\[2\], :where([data-bb-plugin-scope-iris]).z-\[2\] { z-index: 2; }
   :where([data-bb-plugin-scope-iris]) .z-\[3\], :where([data-bb-plugin-scope-iris]).z-\[3\] { z-index: 3; }
@@ -367,7 +365,6 @@
   :where([data-bb-plugin-scope-iris]) .max-w-\[920px\], :where([data-bb-plugin-scope-iris]).max-w-\[920px\] { max-width: 920px; }
   :where([data-bb-plugin-scope-iris]) .max-w-\[min\(15rem\,60vw\)\], :where([data-bb-plugin-scope-iris]).max-w-\[min\(15rem\,60vw\)\] { max-width: min(15rem, 60vw); }
   :where([data-bb-plugin-scope-iris]) .max-w-\[min\(15rem\,70\%\)\], :where([data-bb-plugin-scope-iris]).max-w-\[min\(15rem\,70\%\)\] { max-width: min(15rem, 70%); }
-  :where([data-bb-plugin-scope-iris]) .max-w-\[min\(92vw\,560px\)\], :where([data-bb-plugin-scope-iris]).max-w-\[min\(92vw\,560px\)\] { max-width: min(92vw, 560px); }
   :where([data-bb-plugin-scope-iris]) .max-w-full, :where([data-bb-plugin-scope-iris]).max-w-full { max-width: 100%; }
   :where([data-bb-plugin-scope-iris]) .max-w-md, :where([data-bb-plugin-scope-iris]).max-w-md { max-width: var(--container-md); }
   :where([data-bb-plugin-scope-iris]) .max-w-none, :where([data-bb-plugin-scope-iris]).max-w-none { max-width: none; }
@@ -1205,7 +1202,6 @@
   :where([data-bb-plugin-scope-iris]) .shadow-\[0_0_0_1px_var\(--border\)\,0_10px_24px_-10px_rgb\(0_0_0\/0\.45\)\], :where([data-bb-plugin-scope-iris]).shadow-\[0_0_0_1px_var\(--border\)\,0_10px_24px_-10px_rgb\(0_0_0\/0\.45\)\] { --tw-shadow: 0 0 0 1px var(--tw-shadow-color,var(--border)), 0 10px 24px -10px var(--tw-shadow-color,#00000073); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
   :where([data-bb-plugin-scope-iris]) .shadow-\[0_0_0_1px_var\(--border\)\,0_10px_28px_-22px_rgb\(0_0_0\/0\.45\)\], :where([data-bb-plugin-scope-iris]).shadow-\[0_0_0_1px_var\(--border\)\,0_10px_28px_-22px_rgb\(0_0_0\/0\.45\)\] { --tw-shadow: 0 0 0 1px var(--tw-shadow-color,var(--border)), 0 10px 28px -22px var(--tw-shadow-color,#00000073); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
   :where([data-bb-plugin-scope-iris]) .shadow-\[0_0_0_1px_var\(--border\)\,0_10px_30px_-12px_rgb\(0_0_0\/0\.45\)\], :where([data-bb-plugin-scope-iris]).shadow-\[0_0_0_1px_var\(--border\)\,0_10px_30px_-12px_rgb\(0_0_0\/0\.45\)\] { --tw-shadow: 0 0 0 1px var(--tw-shadow-color,var(--border)), 0 10px 30px -12px var(--tw-shadow-color,#00000073); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
-  :where([data-bb-plugin-scope-iris]) .shadow-\[0_0_0_1px_var\(--border\)\,0_12px_32px_-12px_rgb\(0_0_0\/0\.5\)\], :where([data-bb-plugin-scope-iris]).shadow-\[0_0_0_1px_var\(--border\)\,0_12px_32px_-12px_rgb\(0_0_0\/0\.5\)\] { --tw-shadow: 0 0 0 1px var(--tw-shadow-color,var(--border)), 0 12px 32px -12px var(--tw-shadow-color,#00000080); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
   :where([data-bb-plugin-scope-iris]) .shadow-\[0_0_0_1px_var\(--border\)\], :where([data-bb-plugin-scope-iris]).shadow-\[0_0_0_1px_var\(--border\)\] { --tw-shadow: 0 0 0 1px var(--tw-shadow-color,var(--border)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
   :where([data-bb-plugin-scope-iris]) .shadow-\[0_0_0_1px_var\(--card\)\], :where([data-bb-plugin-scope-iris]).shadow-\[0_0_0_1px_var\(--card\)\] { --tw-shadow: 0 0 0 1px var(--tw-shadow-color,var(--card)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
   :where([data-bb-plugin-scope-iris]) .shadow-\[0_0_0_2px_var\(--card\)\,0_0_0_4px_var\(--foreground\)\], :where([data-bb-plugin-scope-iris]).shadow-\[0_0_0_2px_var\(--card\)\,0_0_0_4px_var\(--foreground\)\] { --tw-shadow: 0 0 0 2px var(--tw-shadow-color,var(--card)), 0 0 0 4px var(--tw-shadow-color,var(--foreground)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
@@ -1336,9 +1332,7 @@
 }
   :where([data-bb-plugin-scope-iris]) .group-hover\:opacity-100:is(:where(.group):hover *), :where([data-bb-plugin-scope-iris]).group-hover\:opacity-100:is(:where(.group):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/block\:opacity-100:is(:where(.group\/block):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/block\:opacity-100:is(:where(.group\/block):hover *) { opacity: 1; }
   :where([data-bb-plugin-scope-iris]) .group-hover\/cell\:opacity-0:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/cell\:opacity-0:is(:where(.group\/cell):hover *) { opacity: 0; }
-  :where([data-bb-plugin-scope-iris]) .group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *) { opacity: 1; }
-  :where([data-bb-plugin-scope-iris]) .group-hover\/iris\:pointer-events-auto:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/iris\:pointer-events-auto:is(:where(.group\/iris):hover *) { pointer-events: auto; }
-  :where([data-bb-plugin-scope-iris]) .group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/open\:opacity-100:is(:where(.group\/open):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/open\:opacity-100:is(:where(.group\/open):hover *) { opacity: 1; }
+  :where([data-bb-plugin-scope-iris]) .group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/cell\:opacity-100:is(:where(.group\/cell):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/iris\:opacity-100:is(:where(.group\/iris):hover *), :where([data-bb-plugin-scope-iris]) .group-hover\/open\:opacity-100:is(:where(.group\/open):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/open\:opacity-100:is(:where(.group\/open):hover *) { opacity: 1; }
   :where([data-bb-plugin-scope-iris]) .group-hover\/scrub\:h-2:is(:where(.group\/scrub):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/scrub\:h-2:is(:where(.group\/scrub):hover *) { height: calc(var(--spacing) * 2); }
   :where([data-bb-plugin-scope-iris]) .group-hover\/scrub\:scale-100:is(:where(.group\/scrub):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/scrub\:scale-100:is(:where(.group\/scrub):hover *) { --tw-scale-x: 100%; --tw-scale-y: 100%; --tw-scale-z: 100%; scale: var(--tw-scale-x) var(--tw-scale-y); }
   :where([data-bb-plugin-scope-iris]) .group-hover\/thumb\:scale-\[1\.03\]:is(:where(.group\/thumb):hover *), :where([data-bb-plugin-scope-iris]).group-hover\/thumb\:scale-\[1\.03\]:is(:where(.group\/thumb):hover *) { scale: 1.03; }
@@ -1380,8 +1374,6 @@
   :where([data-bb-plugin-scope-iris]) .last\:border-b-0:last-child, :where([data-bb-plugin-scope-iris]).last\:border-b-0:last-child { border-bottom-style: var(--tw-border-style); border-bottom-width: 0px; }
   :where([data-bb-plugin-scope-iris]) .last\:pr-0:last-child, :where([data-bb-plugin-scope-iris]).last\:pr-0:last-child { padding-right: calc(var(--spacing) * 0); }
   :where([data-bb-plugin-scope-iris]) .last\:pb-0:last-child, :where([data-bb-plugin-scope-iris]).last\:pb-0:last-child { padding-bottom: calc(var(--spacing) * 0); }
-  :where([data-bb-plugin-scope-iris]) .focus-within\:pointer-events-auto:focus-within, :where([data-bb-plugin-scope-iris]).focus-within\:pointer-events-auto:focus-within { pointer-events: auto; }
-  :where([data-bb-plugin-scope-iris]) .focus-within\:opacity-100:focus-within, :where([data-bb-plugin-scope-iris]).focus-within\:opacity-100:focus-within { opacity: 1; }
   :where([data-bb-plugin-scope-iris]) .focus-within\:ring-\[color\:var\(--iris-accent\)\]:focus-within, :where([data-bb-plugin-scope-iris]).focus-within\:ring-\[color\:var\(--iris-accent\)\]:focus-within { --tw-ring-color: var(--iris-accent); }
   :where([data-bb-plugin-scope-iris]) .focus-within\:ring-foreground\/30:focus-within { --tw-ring-color: var(--foreground); }
   @supports (color:color-mix(in lab, red, red)) {
@@ -1549,10 +1541,6 @@
   :where([data-bb-plugin-scope-iris]) .disabled\:opacity-40:disabled, :where([data-bb-plugin-scope-iris]).disabled\:opacity-40:disabled { opacity: 0.4; }
   :where([data-bb-plugin-scope-iris]) .disabled\:opacity-45:disabled, :where([data-bb-plugin-scope-iris]).disabled\:opacity-45:disabled { opacity: 0.45; }
   :where([data-bb-plugin-scope-iris]) .disabled\:opacity-50:disabled, :where([data-bb-plugin-scope-iris]).disabled\:opacity-50:disabled { opacity: 0.5; }
-  :where([data-bb-plugin-scope-iris]) .has-\[\[aria-expanded\=true\]\]\:pointer-events-auto:has([aria-expanded="true"]), :where([data-bb-plugin-scope-iris]).has-\[\[aria-expanded\=true\]\]\:pointer-events-auto:has([aria-expanded="true"]) { pointer-events: auto; }
-  :where([data-bb-plugin-scope-iris]) .has-\[\[aria-expanded\=true\]\]\:opacity-100:has([aria-expanded="true"]), :where([data-bb-plugin-scope-iris]).has-\[\[aria-expanded\=true\]\]\:opacity-100:has([aria-expanded="true"]) { opacity: 1; }
-  :where([data-bb-plugin-scope-iris]) .has-\[\[data-pinned\]\]\:pointer-events-auto:has([data-pinned]), :where([data-bb-plugin-scope-iris]).has-\[\[data-pinned\]\]\:pointer-events-auto:has([data-pinned]) { pointer-events: auto; }
-  :where([data-bb-plugin-scope-iris]) .has-\[\[data-pinned\]\]\:opacity-100:has([data-pinned]), :where([data-bb-plugin-scope-iris]).has-\[\[data-pinned\]\]\:opacity-100:has([data-pinned]) { opacity: 1; }
   @media (prefers-reduced-motion: reduce) {
   :where([data-bb-plugin-scope-iris]) .motion-reduce\:transition-none, :where([data-bb-plugin-scope-iris]).motion-reduce\:transition-none { transition-property: none; }
 }
@@ -1739,13 +1727,7 @@
   :where([data-bb-plugin-scope-iris]).\[\&\>td\]\:border-border\/60 > td { border-color: color-mix(in oklab, var(--border) 60%, transparent); }
 }
   @media (hover: none) {
-  :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:pointer-events-auto, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:pointer-events-auto { pointer-events: auto; }
-  :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:static, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:static { position: static; }
-  :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:mb-1\.5, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:mb-1\.5 { margin-bottom: calc(var(--spacing) * 1.5); }
-  :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:flex, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:flex { display: flex; }
   :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:grid, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:grid { display: grid; }
-  :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:justify-end, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:justify-end { justify-content: flex-end; }
-  :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:bg-transparent, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:bg-transparent { background-color: rgba(0, 0, 0, 0); }
   :where([data-bb-plugin-scope-iris]) .\[\@media\(hover\:none\)\]\:opacity-100, :where([data-bb-plugin-scope-iris]).\[\@media\(hover\:none\)\]\:opacity-100 { opacity: 1; }
 }
   @media not all and (min-width: 40rem) {
@@ -1791,6 +1773,12 @@
 [data-iris-root] .iris-readout { filter: drop-shadow(rgba(0, 0, 0, 0.18) 0px 6px 14px); }
 [data-iris-root] .iris-tools { box-shadow: 0 0 0 1px var(--border); border-radius: 6px; }
 [data-iris-snapshot] .iris-tools, [data-iris-snapshot] .iris-readout, [data-iris-snapshot] [data-iris-snapshot-skip] { display: none !important; }
+[data-iris-root] .iris-block-menu { justify-content: flex-end; margin-top: -8px; display: flex; }
+[data-iris-root] .iris-block-menu .iris-tools { box-shadow: none; }
+@media (hover: hover) {
+  [data-iris-root] .iris-block-menu[data-spot="beside"] { opacity: 0; margin: 0px; padding-left: 4px; transition: opacity 0.15s; position: absolute; top: 0px; left: 100%; }
+  [data-iris-root]:hover > .iris-block-menu, [data-iris-root] > .iris-block-menu:focus-within, [data-iris-root] > .iris-block-menu:has([aria-expanded="true"], [data-pinned]) { opacity: 1; }
+}
 [data-iris-root] .iris-card .iris-tools { box-shadow: none; background: 0px 0px; }
 @keyframes iris-flow { 
   100% { background-position: 200% 0px; }

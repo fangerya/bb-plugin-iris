@@ -213,10 +213,10 @@ for (const [file, bytes] of Object.entries(manifest.files).sort()) console.log(`
   manifest.styles.katex = file;
 }
 
-// The gallery's samples (no thread, no files): a short test clip for VideoPlayer,
-// a TrueType font (KaTeX Main, MIT) for FontPreview and a page screenshot for
+// The gallery's samples (no thread, no files): the clips VideoPlayer and
+// VideoCompare play (scripts/record-samples.mjs), a TrueType font (KaTeX Main, MIT) for FontPreview and a page screenshot for
 // AccessibilityAudit.
-for (const [name, src] of Object.entries({ clip: "assets/samples/clip.mp4", font: "assets/samples/sample-font.ttf", "a11y-page": "assets/samples/a11y-page.png" })) {
+for (const [name, src] of Object.entries({ clip: "assets/samples/clips/onboarding.mp4", "clip-before": "assets/samples/clips/before.mp4", "clip-after": "assets/samples/clips/after.mp4", font: "assets/samples/sample-font.ttf", "a11y-page": "assets/samples/a11y-page.png" })) {
   const bytes = await readFile(join(root, src));
   const [stem, ext] = basename(src).split(/\.(?=[^.]+$)/);
   const file = `${stem}-${hash(bytes)}.${ext}`;

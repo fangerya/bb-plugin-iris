@@ -238,4 +238,12 @@ export function extensionOf(path: string): string {
 }
 
 /** A sample clip's chapter marks and notes, for the gallery. */
-export const SAMPLE_CLIP = { duration: 12, fps: 24 };
+export const SAMPLE_CLIP = { duration: 12, fps: 60 };
+
+export type SampleClip = "clip" | "clip-before" | "clip-after";
+
+/** The bundled clip that stands in for a video where there is no thread to read it from: a comparison gets two that differ. */
+export function sampleClip(src: string | undefined): SampleClip {
+  const name = src?.split("/").pop() ?? "";
+  return /^before\b/i.test(name) ? "clip-before" : /^after\b/i.test(name) ? "clip-after" : "clip";
+}

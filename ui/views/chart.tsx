@@ -2,7 +2,8 @@
 // hover readout, annotations and a table view of the same numbers.
 
 import { toneColor } from "../palette";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import { useWidth } from "../use-width";
 import { isPendingValue, toText } from "../../core/evaluate";
 import { useEnv } from "../env";
 import { labelRoom, wrapLabel } from "../../core/label-wrap";
@@ -103,24 +104,11 @@ function useBrush(props: Record<string, unknown>, xs: unknown[], type: string): 
   };
 }
 
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [w, setW] = useState(560);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(220, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
-
 export function ChartView({ props }: ViewProps) {
   const env = useEnv();
   const { palette } = env;
   const [view, setView] = useState<"chart" | "table">("chart");
-  const [ref, width] = useWidth();
+  const [ref, width] = useWidth(560, 220);
   const pending = isPendingValue(props.data) || isPendingValue(props.values);
   // Keyed on the values the model reads, not the props object, which is new on every render.
   const model = useMemo(
