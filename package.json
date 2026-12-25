@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-iris",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "type": "module",
   "engines": {
     "bb": ">=0.51",
