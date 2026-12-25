@@ -15,19 +15,28 @@ import { LANDING_THEME, applyTheme, defaultTheme, isTheme, type ThemeName } from
 import { Toasts } from "./toast";
 
 /** A page's code, and whether it is here. Once it is, the page draws in the same step as the address changes. */
-function page<P>(load: () => Promise<{ default: ComponentType<P> }>) {
-  let module: { default: ComponentType<P> } | null = null;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the props are the page's own; lazy keeps them.
+function page<M extends { default: ComponentType<any> }>(load: () => Promise<M>) {
+  let module: M | null = null;
   const get = () => load().then((m) => (module = m));
   // React takes a thenable that answers at once as loaded, so a page that is here never shows the fallback.
-  const View = lazy(() => (module ? ({ then: (done: (m: typeof module) => void) => done(module) } as unknown as ReturnType<typeof load>) : get()));
+  const View = lazy<M["default"]>(() => (module ? ({ then: (done: (m: M | null) => void) => done(module) } as unknown as Promise<M>) : get()));
   return { View, get, here: () => module !== null };
 }
 const play = page(() => import("./play"));
 const docs = page(() => import("./docs"));
 const Playground = play.View;
 const Docs = docs.View;
-/** The code a route's page needs beyond this bundle. */
-const codeFor = (hash: string) => ({ home: null, play, components: docs })[parseRoute(hash).page];
+/** Components whose own code has been asked for and answered. */
+const drawable = new Set<string>();
+/** The code a route's page needs beyond this bundle; a component's page also needs the component's. */
+function codeFor(hash: string): { here: () => boolean; get: () => Promise<unknown> } | null {
+  const r = parseRoute(hash);
+  if (r.page === "home") return null;
+  if (r.page === "play") return play;
+  const { name } = r;
+  return { here: () => docs.here() && drawable.has(name), get: () => docs.get().then((m) => m.warm(name)).then(() => drawable.add(name)) };
+}
 const loadOverlays = () => import("./chrome/overlays");
 const Overlays = lazy(() => loadOverlays().then((m) => ({ default: m.Overlays })));
 
@@ -57,7 +66,7 @@ class PageLoad extends Component<{ page: string; children: ReactNode }, { failed
 /** The address the page on screen was drawn for. It follows the browser's once the next page can draw. */
 let shown = typeof location === "undefined" ? "" : location.hash;
 /** How long the page on screen stays while the next one's code loads; after that the loading state shows. */
-const WAIT_MS = 1200;
+const WAIT_MS = 700;
 
 const onHash = (draw: () => void) => {
   const go = () => {

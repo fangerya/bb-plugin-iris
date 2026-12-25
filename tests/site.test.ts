@@ -345,6 +345,16 @@ describe("README atlas captions", () => {
   });
 });
 
+describe("site component code", () => {
+  it("reads which chunk draws a component the way the build does", () => {
+    const pattern = /matchAll\((\/lazyView.+?\/g)\)/.exec(readFileSync("scripts/build-site.mjs", "utf8"))?.[1];
+    expect(pattern).toBe(String.raw`/lazyView\("([\w-]+)", "(\w+)"/g`);
+    const lazy = readFileSync("ui/views/lazy.tsx", "utf8");
+    const read = [...lazy.matchAll(/lazyView\("([\w-]+)", "(\w+)"/g)].length;
+    expect(read).toBe([...lazy.matchAll(/= lazyView\(/g)].length);
+  });
+});
+
 describe("site map sample", () => {
   it("has a file for every tile it answers with, and no spare ones", () => {
     const listed = /MAP_TILES = new Set<string>\(\[([^\]]+)\]/.exec(readFileSync("site/sdk-shim.tsx", "utf8"))?.[1] ?? "";

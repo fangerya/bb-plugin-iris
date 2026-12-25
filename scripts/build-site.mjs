@@ -40,7 +40,10 @@ const index = [...families.flatMap(([g, names]) => names.map((n) => [n, n, g, CA
 
 // zod: the views' RPC schemas, which the site's SDK stand-in never validates (site/zod-shim.ts).
 const alias = { "@get-bb/plugin-sdk/app": "./site/sdk-shim.tsx", sonner: "./site/sonner-shim.ts", zod: "./site/zod-shim.ts" };
-const define = { __BB_PLUGIN_ID__: '"iris"', __IRIS_VERSION__: JSON.stringify(version), __IRIS_FAMILIES__: JSON.stringify(families), __IRIS_INDEX__: JSON.stringify(index), __IRIS_BB_SOURCES__: JSON.stringify(BB_SOURCES.map((x) => `bb:${x.name}`)), "process.env.NODE_ENV": '"production"' };
+// Which of the plugin's chunks draws each component that has one, so a page can ask for it before it shows.
+const chunks = Object.fromEntries([...(await readFile(join(root, "ui", "views", "lazy.tsx"), "utf8")).matchAll(/lazyView\("([\w-]+)", "(\w+)"/g)].map(([, chunk, name]) => [name, chunk]));
+if (Object.keys(chunks).length < 40) throw new Error("ui/views/lazy.tsx no longer reads as a list of lazyView(chunk, name)");
+const define = { __IRIS_CHUNKS__: JSON.stringify(chunks), __BB_PLUGIN_ID__: '"iris"', __IRIS_VERSION__: JSON.stringify(version), __IRIS_FAMILIES__: JSON.stringify(families), __IRIS_INDEX__: JSON.stringify(index), __IRIS_BB_SOURCES__: JSON.stringify(BB_SOURCES.map((x) => `bb:${x.name}`)), "process.env.NODE_ENV": '"production"' };
 const shared = { absWorkingDir: root, bundle: true, format: "esm", jsx: "automatic", loader: { ".css": "text", ".json": "json" }, alias, define, legalComments: "none", logLevel: "warning" };
 
 // app: the site. stage: the small page the front page frames to show one card set in any theme.

@@ -4,6 +4,7 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, Menu, Monitor, RotateCcw, Search, Smartphone, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppFrame } from "../../ui/app-frame";
+import { type ChunkName, loadChunk } from "../../ui/chunks";
 import { CodeView } from "../editor";
 import { useCard } from "../live";
 import { copyText, playLink } from "../share";
@@ -483,6 +484,17 @@ function Missing({ name }: { name: string }) {
 }
 
 // ------------------------------------------------------------------ the page
+
+declare const __IRIS_CHUNKS__: Record<string, ChunkName>;
+
+/** Fetches the code a component's example draws with, so its page opens with the card and not a placeholder. A chunk that fails is left to the card, which says so. */
+export async function warm(name: string): Promise<void> {
+  const entry = findEntry(name);
+  if (!entry) return;
+  const tags = [...entry.example.matchAll(/<([A-Z]\w*)/g)].map((m) => __IRIS_CHUNKS__[m[1]]);
+  const chunks: ChunkName[] = entry.kind === "iris" ? tags.filter(Boolean) : ["react-app", "react-runtime"];
+  await Promise.allSettled([...new Set(chunks)].map((c) => loadChunk(c)));
+}
 
 export default function Docs({ name }: { name: string }) {
   const family = /^family-/i.test(name) ? (FAMILIES.find((f) => slug(f.name) === slug(name.slice(7)))?.name ?? null) : null;
