@@ -51,7 +51,7 @@ export function ScreensView({ props }: ViewProps) {
         {m.screens.map((screen, r) => (
           // Narrow cards: the name over a row that scrolls sideways. Wide: the name in a column of its own and the shots in an even grid.
           <section key={screen} className="min-w-0 @lg/iris:grid @lg/iris:grid-cols-[7.5rem_minmax(0,1fr)] @lg/iris:gap-3">
-            <h4 className="mb-1.5 truncate text-[13px] font-medium @lg/iris:mb-0 @lg/iris:pt-1.5" title={screen}>
+            <h4 className="mb-1.5 break-words text-[13px] font-medium leading-snug @lg/iris:mb-0 @lg/iris:pt-1.5">
               {screen}
             </h4>
             <div className="iris-scroll-x -m-0.5 flex gap-2 overflow-x-auto p-0.5 @lg/iris:grid" style={{ gridTemplateColumns: `repeat(${m.columns.length}, minmax(8.5rem, 1fr))` }}>
