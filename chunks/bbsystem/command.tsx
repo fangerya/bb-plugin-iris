@@ -29,6 +29,8 @@ type Place = { state: "loading" } | { state: "none"; why: string } | { state: "o
 interface Remembered {
   id: string;
   at: number;
+  /** The person stopped it, kept so the card says so after a reload too. */
+  stopped?: boolean;
 }
 interface Run extends Remembered {
   now: RunState | null;
@@ -97,17 +99,18 @@ export function CommandView({ props, text, node }: ViewProps) {
   const threadId = env.threadId;
   const savedId = saved && typeof saved === "object" && typeof saved.id === "string" ? saved.id : null;
   const savedAt = saved && typeof saved.at === "number" ? saved.at : 0;
+  const savedStopped = !!saved && saved.stopped === true;
   useEffect(() => {
     const t = terminalsRef.current;
     if (!savedId || !threadId || !t || run?.id === savedId || starting) return;
     let on = true;
     void findRun(t, savedId, threadId, reading.command).then((found) => {
-      if (on && found) setRun((cur) => cur ?? { id: found.id, at: savedAt || found.createdAt, now: null });
+      if (on && found) setRun((cur) => cur ?? { id: found.id, at: savedAt || found.createdAt, stopped: savedStopped, now: null });
     });
     return () => {
       on = false;
     };
-  }, [savedId, savedAt, threadId, reading.command, run?.id, starting]);
+  }, [savedId, savedAt, savedStopped, threadId, reading.command, run?.id, starting]);
   // Another command in the same place (the agent edited the block) starts clean.
   const shownFor = useRef(reading.command);
   if (shownFor.current !== reading.command) {
@@ -198,7 +201,18 @@ export function CommandView({ props, text, node }: ViewProps) {
         </div>
       </div>
       {problem ? <Line tone="bad">{problem}</Line> : null}
-      {run && terminals ? <RunPanel key={run.id} run={run} terminals={terminals} onState={(now) => setRun((cur) => (cur?.id === run.id ? { ...cur, now } : cur))} /> : null}
+      {run && terminals ? (
+        <RunPanel
+          key={run.id}
+          run={run}
+          terminals={terminals}
+          onState={(now) => setRun((cur) => (cur?.id === run.id ? { ...cur, now } : cur))}
+          onStop={() => {
+            setRun((cur) => (cur?.id === run.id ? { ...cur, stopped: true } : cur));
+            setSaved({ id: run.id, at: run.at, stopped: true });
+          }}
+        />
+      ) : null}
       {asking ? <ConfirmDialog key={asking.terminalId} confirmation={asking} reading={reading.command === asking.command ? reading : readCommand(asking.command)} what={what} risk={risk} onCancel={cancel} onConfirm={confirm} /> : null}
     </div>
   );
@@ -360,7 +374,7 @@ function ConfirmDialog({ confirmation: c, reading, what, risk, onCancel, onConfi
 
 // ---------- the run ----------
 
-function RunPanel({ run, terminals, onState }: { run: Run; terminals: TerminalsApi; onState: (s: RunState) => void }) {
+function RunPanel({ run, terminals, onState, onStop }: { run: Run; terminals: TerminalsApi; onState: (s: RunState) => void; onStop: () => void }) {
   const env = useEnv();
   const { palette } = env;
   const navigate = useBbNavigate();
@@ -404,18 +418,26 @@ function RunPanel({ run, terminals, onState }: { run: Run; terminals: TerminalsA
   const stop = () => {
     const force = stopAt !== null;
     setStopAt(stopAt ?? Date.now());
-    const act = force ? terminals.close({ terminalId: run.id, mode: "force" }) : interrupt(terminals, run.id);
-    act.then(
-      () => (force ? onState({ output: s?.output ?? "", truncated: s?.truncated ?? false, exitCode: null, status: "stopped" }) : read()),
-      (e: unknown) => setFailed(`Couldn't stop it: ${errorText(e)}`),
-    );
+    const act = async () => {
+      // It may have ended by itself since the last look: then there is nothing to stop, and it says how it ended.
+      const now = await readRun(terminals, run.id);
+      if (now.status !== "running" && now.status !== "starting") return onState(now);
+      await (force ? terminals.close({ terminalId: run.id, mode: "force" }) : interrupt(terminals, run.id));
+      onStop();
+      if (force) onState({ ...now, exitCode: null, status: "stopped" });
+      else read();
+    };
+    act().catch((e: unknown) => {
+      if (!force) setStopAt(null);
+      setFailed(`Couldn't stop it: ${errorText(e)}`);
+    });
   };
   const openTerminal = async () => {
     const ok = await navigate.experimental_openTerminal?.({ terminalId: run.id }).catch(() => false);
     if (!ok) setFailed("bb can't show this terminal here; it is in the thread's terminal panel");
   };
 
-  const stopped = !!s && wasStopped(s, stopAt !== null);
+  const stopped = !!s && wasStopped(s, run.stopped === true);
   const good = s?.status === "exited" && s.exitCode === 0 && !stopped;
   const word = live ? "Running" : stopped ? "Stopped" : s.status === "disconnected" ? "Lost contact with the machine" : good ? "Finished" : s.exitCode === null ? "Ended" : `Failed with exit code ${s.exitCode}`;
   const color = live ? palette.tone.info : good ? palette.tone.good : !stopped && s.status === "exited" && s.exitCode !== null ? palette.tone.bad : palette.tone.warn;

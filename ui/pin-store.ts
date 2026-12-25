@@ -108,8 +108,10 @@ async function refresh(rpc: Rpc, threadId: string): Promise<void> {
 /** The person pins a card from its toolbar: its id comes from its title and source, so the same card toggles. */
 export const personPinId = (source: string) => pinId(cardTitle(source, ""), source);
 
-export async function pinFromCard(rpc: Rpc, threadId: string, source: string) {
-  const r = await rpc.call("pins.set", { threadId, id: personPinId(source), source, by: "person" }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+export async function pinFromCard(rpc: Rpc, threadId: string, source: string, file?: string) {
+  // A file card pins its file, not a copy: the pin follows it and stays a card from a file.
+  const what = file ? { file } : { id: personPinId(source), source };
+  const r = await rpc.call("pins.set", { threadId, ...what, by: "person" }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
   if (!r.ok) {
     toast.error(r.error.split("\n")[0] || "Couldn't pin this card");
     return;

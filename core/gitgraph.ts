@@ -1,6 +1,7 @@
 // GitGraph: commits as lanes. Reads {sha, parents, refs} rows, the text of one git log format or
 // bb:graph, puts children above parents, gives every line of history a lane that stays put as new
 // commits arrive, and counts what each branch is ahead and behind.
+import { jsonBreak, lineNumber } from "./data";
 import { epochMs } from "./project";
 import { toText } from "./evaluate";
 
@@ -155,14 +156,14 @@ export function normalizeGraph(input: unknown, opts: { base?: string } = {}): Gr
     if (/^[[{]/.test(t)) {
       try {
         data = JSON.parse(t);
-      } catch (e) {
-        model.problems.push(`the JSON does not parse: ${e instanceof Error ? e.message : String(e)}`);
+      } catch {
+        model.problems.push(`the JSON does not parse${jsonBreak(input as string)}`);
         return model;
       }
     } else {
       const log = parseLog(t);
       if (!log.rows.length && t) {
-        model.problems.push(`"${(log.bad ?? "").slice(0, 60)}" is not a commit in the format read here; use ${GIT_LOG_COMMAND}`);
+        model.problems.push(`line ${lineNumber(input as string, log.bad)} is not a commit in the format read here; use ${GIT_LOG_COMMAND}`);
         return model;
       }
       data = log.rows;

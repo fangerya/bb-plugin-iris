@@ -7,7 +7,8 @@ import { type PreviewLook, allowsFraming, isBbItself, loopbackTarget, readAddres
 import type { Files } from "./files";
 
 const TIMEOUT_MS = 4000;
-const MAX_REDIRECTS = 3;
+/** As many as a browser follows, so no redirect the frame would take goes unseen. */
+const MAX_REDIRECTS = 20;
 /** The connection was refused: nothing listens there. Anything else (a self-signed certificate, a slow page) stays unknown. */
 const NOBODY = new Set(["ECONNREFUSED", "ENOTFOUND", "EADDRNOTAVAIL"]);
 
@@ -38,10 +39,11 @@ export function createPreview(deps: { bb: BbPluginApi; files: Pick<Files, "threa
 
   async function reach(start: URL, page: string): Promise<Pick<PreviewLook, "answers" | "frames">> {
     let url = start;
+    const signal = AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       let r: Response;
       try {
-        r = await ask(url, { redirect: "manual", credentials: "omit", headers: { accept: "text/html,*/*" }, signal: AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS) });
+        r = await ask(url, { redirect: "manual", credentials: "omit", headers: { accept: "text/html,*/*" }, signal });
       } catch (cause) {
         const code = ((cause as { cause?: { code?: unknown } } | null)?.cause?.code ?? "") as string;
         return { answers: NOBODY.has(code) ? false : hop > 0 ? true : null, frames: null };

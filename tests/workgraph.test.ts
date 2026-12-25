@@ -60,6 +60,7 @@ describe("WorkGraph", () => {
   it("reads estimates, and never adds hours to points", () => {
     expect(readSize("1h 30m", "h")).toEqual({ size: 90, unit: "time" });
     expect(readSize(3, "points")).toEqual({ size: 3, unit: "points" });
+    expect(readSize("5+ days", "h")).toEqual(readSize("5 days", "h"));
     expect(readSize("soon", "h")).toBeNull();
     expect(formatSize(1, "points")).toBe("1 point");
     const m = normalizeWork([{ id: "a", estimate: "2h" }, { id: "b", estimate: "1h", after: ["a"] }, { id: "c", estimate: "5 pts", after: ["b"] }]);

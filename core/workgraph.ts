@@ -93,6 +93,8 @@ export function readSize(v: unknown, unit: string): WorkSize | null {
     .slice(0, 80)
     .toLowerCase()
     .replace(/^(?:~|≈|about|around|approx\.?|circa|ca\.|est\.?)\s*/, "")
+    // "5+ days" is at least 5 days.
+    .replace(/(\d)\s*\+/g, "$1")
     // 1,000 groups thousands; 1,5 is a decimal comma.
     .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
     .replace(/(\d),(?=\d)/g, "$1.");

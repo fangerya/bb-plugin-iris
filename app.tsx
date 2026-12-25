@@ -107,12 +107,12 @@ function AskPicker({ interaction, submit, cancel }: PluginPendingInteractionProp
 }
 
 function CardTab({ threadId, params }: { threadId: string; params: unknown }) {
-  const p = (params ?? {}) as { source?: string; language?: string };
+  const p = (params ?? {}) as { source?: string; language?: string; fromFile?: boolean };
   if (!p.source) return <div className="p-6 text-sm text-muted-foreground">This card is no longer available.</div>;
   // Keyed by the card: opening another card in the panel starts it fresh, with none of the last one's state.
   return (
     <div key={shortHash(`${p.language ?? ""}\n${p.source}`)} className="h-full overflow-y-auto p-4">
-      {p.language?.endsWith("-app") || p.language?.endsWith("-react") ? <AppFrame source={p.source} streaming={false} threadId={threadId} stateKey={null} kind={p.language.endsWith("-react") ? "react" : "html"} /> : <IrisBlock source={p.source} streaming={false} threadId={threadId} mode="panel" stateKey={null} bare />}
+      {p.language?.endsWith("-app") || p.language?.endsWith("-react") ? <AppFrame source={p.source} streaming={false} threadId={threadId} stateKey={null} kind={p.language.endsWith("-react") ? "react" : "html"} /> : <IrisBlock source={p.source} streaming={false} threadId={threadId} mode="panel" stateKey={null} fromFile={p.fromFile === true} bare />}
     </div>
   );
 }

@@ -234,6 +234,19 @@ describe("a run the person stopped", () => {
   });
 });
 
+describe("a card from a file", () => {
+  const read = (p: string) => readFileSync(path.join(root, p), "utf8");
+  it("stays one when it is pinned or opened in the side panel, so its commands stay copy only", () => {
+    const block = read("ui/block.tsx");
+    expect(block).toMatch(/params: \{ source: p\.source, language: p\.language, \.\.\.\(p\.fromFile \? \{ fromFile: true \}/);
+    expect(block).toContain("pinFromCard(pinsRpc, p.threadId, p.source, p.file)");
+    expect(block).toMatch(/fromFile=\{props\.fromFile\}\s+file=\{props\.file\}/);
+    expect(read("ui/pin-store.ts")).toContain("const what = file ? { file }");
+    expect(read("app.tsx")).toContain("fromFile={p.fromFile === true}");
+    expect(read("ui/file-card.tsx")).toMatch(/<IrisBlock[^>]* fromFile file=\{file\}/);
+  });
+});
+
 describe("nothing else can start a run", () => {
   const read = (p: string) => readFileSync(path.join(root, p), "utf8");
   const files = (dir: string): string[] => readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}/${f.name}`) : /\.tsx?$/.test(f.name) ? [`${dir}/${f.name}`] : []));

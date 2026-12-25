@@ -28,7 +28,7 @@ describe("Treemap input", () => {
     expect(readBytes("1.5G")).toBe(1.5e9);
     expect(readBytes("12 MiB")).toBe(12 * 1024 ** 2);
     expect(readBytes("12 apples")).toBeNull();
-    expect(normalizeSizes("hello there").problems[0]).toMatch(/not a line of du output/);
+    expect(normalizeSizes("hello there").problems[0]).toMatch(/line 1 is not du output/);
   });
 
   it("reads a decimal comma, as du -h prints in many places, apart from grouped thousands", () => {

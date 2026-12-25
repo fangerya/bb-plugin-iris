@@ -77,7 +77,7 @@ With `webLookups` on (the default), Iris's server looks up map places and tiles 
 - Line ends, tabs and long runs of spaces are drawn as marks.
 - A command with hidden characters (controls, escape sequences, zero-width characters, bidirectional overrides) shows them in place. Iris won't run it or copy it.
 - Lookalike letters, such as a Cyrillic letter in an English word, are marked with their code. They don't stop a run, since a file name may need them.
-- A command built from a file, a feed or an input can be copied but not run: only one written out in the card runs, so data can't put its own text into it. In a card that itself comes from a file (a file card, a file pin or an opened `.iris` file), commands are copy only.
+- A command built from a file, a feed or an input can be copied but not run: only one written out in the card runs, so data can't put its own text into it. In a card that itself comes from a file (a file card, a file pin or an opened `.iris` file), commands are copy only, also after you pin it or open it in the side panel.
 
 **Afterwards.** The command runs in a new terminal of the thread, visible in bb's terminal panel. The card reads the end of its output and draws it as text. Stop sends Ctrl-C, and Force stop closes the terminal. Neither undoes what the command already did.
 

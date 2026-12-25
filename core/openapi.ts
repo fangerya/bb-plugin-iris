@@ -1,6 +1,7 @@
 // ApiExplorer: an OpenAPI 3 or Swagger 2 document as endpoints to browse. Opening a document only
 // lists its operations; parameters, schemas and examples are worked out for the one that is opened,
 // and $refs are followed one step at a time, so a large or circular document costs nothing extra.
+import { jsonBreak } from "./data";
 import { toText } from "./evaluate";
 
 export type Json = Record<string, unknown>;
@@ -59,8 +60,8 @@ export function readApi(input: unknown): { api: ApiDoc | null; problems: string[
     }
     try {
       data = JSON.parse(t);
-    } catch (e) {
-      return fail(`the JSON does not parse: ${e instanceof Error ? e.message : String(e)}`);
+    } catch {
+      return fail(`the JSON does not parse${jsonBreak(input as string)}`);
     }
   }
   const doc = rec(data);

@@ -40,6 +40,8 @@ export interface BlockProps {
   bare?: boolean;
   /** The markup was read from a file, not written in the reply. */
   fromFile?: boolean;
+  /** The file this card follows, so pinning it pins the file. */
+  file?: string;
   /** Shown in the toolbar's source view. */
   language?: string;
 }
@@ -314,6 +316,8 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
       onReset={() => runtime.reset()}
       threadId={threadId}
       streaming={streaming}
+      fromFile={props.fromFile}
+      file={props.file}
     />
   );
   const empty = useMemo(() => !program.nodes.some((n) => n.kind !== "text" || n.value.trim()), [program]);
@@ -377,22 +381,26 @@ function hasLiveCard(nodes: Program["nodes"]): boolean {
 /** The site itself draws this toolbar too; there the button would only reopen the page. */
 const ON_PLAYGROUND = typeof location !== "undefined" && PLAYGROUND_URL.startsWith(`${location.origin}/`);
 
-function Toolbar(p: { source: string; language: string; showSource: boolean; onToggleSource: () => void; canReset: boolean; onReset: () => void; threadId: string | null; streaming: boolean }) {
+/** A pin keeps a thread storage path as $BB_THREAD_STORAGE/..., also when the card names it in full. */
+const sameFile = (pinned: string | undefined, file: string) => !!pinned && (pinned === file || (file.startsWith("/") && pinned.startsWith("$BB_THREAD_STORAGE/") && file.endsWith(pinned.slice("$BB_THREAD_STORAGE".length))));
+
+function Toolbar(p: { source: string; language: string; showSource: boolean; onToggleSource: () => void; canReset: boolean; onReset: () => void; threadId: string | null; streaming: boolean; fromFile?: boolean; file?: string }) {
   const panel = experimental_useAppPanel();
   const rpc = useRpc<RpcContract>();
   const navigate = useBbNavigate();
   const pinsRpc = useRpc<PinsContract>();
   const pins = usePins(p.threadId);
   const pinnable = p.threadId !== null && !p.streaming && !/-(app|react)$/.test(p.language);
-  // This card is pinned when a pin holds its exact source (whoever pinned it).
-  const pinnedAs = pinnable ? pins?.find((x) => x.source === p.source)?.id : undefined;
+  // This card is pinned when a pin holds its exact source, or follows its file (whoever pinned it).
+  const pinnedAs = pinnable ? pins?.find((x) => (p.file ? sameFile(x.file, p.file) : x.source === p.source))?.id : undefined;
   const pinned = pinnedAs !== undefined;
   const togglePin = () => {
     if (!p.threadId) return;
-    void (pinnedAs ? unpin(pinsRpc, p.threadId, pinnedAs) : pinFromCard(pinsRpc, p.threadId, p.source));
+    void (pinnedAs ? unpin(pinsRpc, p.threadId, pinnedAs) : pinFromCard(pinsRpc, p.threadId, p.source, p.file));
   };
   const open = () => {
-    const ok = panel.openTab({ tab: { id: "iris-card", context: { kind: "thread" }, availability: "action" }, params: { source: p.source, language: p.language }, title: titleOf(p.source) });
+    const ok = panel.openTab({ tab: { id: "iris-card", context: { kind: "thread" }, availability: "action" }, // Markup read from a file stays that in the panel: its commands can be copied, not run.
+      params: { source: p.source, language: p.language, ...(p.fromFile ? { fromFile: true } : {}) }, title: titleOf(p.source) });
     if (!ok) toast.error("The side panel isn't available here");
   };
   const copy = async () => {

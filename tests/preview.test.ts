@@ -189,7 +189,10 @@ describe("the server's look", () => {
     expect(own.fetched).toHaveLength(1);
     const loop = setup(() => new Response(null, { status: 302, headers: { location: "/again" } }));
     expect(await loop.look("http://localhost:3000/")).toMatchObject({ answers: true, frames: null });
-    expect(loop.fetched.length).toBeLessThanOrEqual(4);
+    expect(loop.fetched.length).toBeLessThanOrEqual(21);
+    // As far as the frame itself would go: bb at the end of a longer chain is still seen.
+    const long = setup((url) => new Response(null, { status: 302, headers: { location: url.endsWith("/7") ? "http://127.0.0.1:4100/" : `/${Number(/\/(\d*)$/.exec(url)?.[1] || 0) + 1}` } }));
+    expect(await long.look("http://localhost:3000/")).toMatchObject({ frames: false });
   });
 
   it("accepts only fixed names for this machine", () => {

@@ -134,7 +134,7 @@ export function FileCardDirective({ attributes, message }: PluginMessageDirectiv
       {!file ? (
         <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">An Iris file card needs a file, like ::iris{"{"}file="$BB_THREAD_STORAGE/status.iris"{"}"}</div>
       ) : source ? (
-        <IrisBlock source={source} streaming={false} threadId={message.threadId} mode="fence" fromFile stateKey={`${message.id}#iris-file#${shortHash(file)}`} />
+        <IrisBlock source={source} streaming={false} threadId={message.threadId} mode="fence" fromFile file={file} stateKey={`${message.id}#iris-file#${shortHash(file)}`} />
       ) : (
         <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{error ? `Couldn't read ${name}: ${error}` : `Loading ${name}`}</div>
       )}

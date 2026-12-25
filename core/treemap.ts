@@ -1,5 +1,6 @@
 // Treemap: sizes as nested boxes. Reads nested {name, size, children}, flat path rows, du output and
 // an esbuild metafile into one tree, and lays a level of it out as squarish boxes.
+import { jsonBreak, lineNumber } from "./data";
 import { toText } from "./evaluate";
 
 export interface SizeNode {
@@ -213,12 +214,12 @@ export function normalizeSizes(input: unknown): SizeModel {
     if (/^[[{]/.test(t)) {
       try {
         data = JSON.parse(t);
-      } catch (e) {
-        return fail(`the JSON does not parse: ${e instanceof Error ? e.message : String(e)}`);
+      } catch {
+        return fail(`the JSON does not parse${jsonBreak(input as string)}`);
       }
     } else {
       const du = readDu(t);
-      if (!du.rows) return fail(t ? `"${(du.bad ?? t).slice(0, 60)}" is not a line of du output (a size, then a path)` : "there are no sizes yet");
+      if (!du.rows) return fail(t ? `line ${lineNumber(input as string, du.bad)} is not du output (a size, then a path)` : "there are no sizes yet");
       raw = du.root;
       rounded = du.human;
       rows = du.rows;
