@@ -22,6 +22,8 @@ export interface IrisEnv {
   /** The whole block's source, for "view source" and error context. */
   source: string;
   streaming: boolean;
+  /** The card's markup was read from a file, not written in the reply. */
+  fromFile?: boolean;
   /** Runs a handler value (function, action, or list) from a click. */
   run(handler: unknown, args?: unknown[]): void;
   /** Runs actions that are already built. */

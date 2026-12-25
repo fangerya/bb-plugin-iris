@@ -132,7 +132,7 @@ function CardFile({ file, name, threadId, onPreview }: { file: string; name: str
   if (!source) return error ? <Notice text={`Couldn't draw ${name}: ${error}.`} onPreview={onPreview} /> : <div className="flex-1 p-4" aria-busy="true" />;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
-      <IrisBlock source={source} streaming={false} threadId={threadId} mode="panel" stateKey={`file-view#${shortHash(file)}`} bare />
+      <IrisBlock source={source} streaming={false} threadId={threadId} mode="panel" stateKey={`file-view#${shortHash(file)}`} fromFile bare />
       {error ? <div className="mt-1 px-0.5 text-[11px] text-muted-foreground">Showing the last version: {name} can't be read right now ({error}).</div> : null}
     </div>
   );

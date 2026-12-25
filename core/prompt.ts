@@ -64,17 +64,32 @@ export const ASK_INSTRUCTIONS =
 
 export const CODE_WORK_INSTRUCTIONS = `# Iris for code work
 Show tool output through its Iris component, loading the file the tool saved in $BB_THREAD_STORAGE:
-- tests: vitest run --reporter=json --outputFile=$BB_THREAD_STORAGE/tests.json (or jest --json --outputFile=..., JUnit XML), then <Tests results={load("$BB_THREAD_STORAGE/tests.json")} />
+- tests: vitest run --reporter=json --outputFile=$BB_THREAD_STORAGE/tests.json (or jest, JUnit XML), then <Tests results={load("$BB_THREAD_STORAGE/tests.json")} />
 - a build or command log: cmd > $BB_THREAD_STORAGE/build.log 2>&1, then <Logs text={load("$BB_THREAD_STORAGE/build.log", {raw: true})} command="npm run build" exit={2} />
 - lint or type errors: eslint -f json, tsc --noEmit --pretty false, SARIF, ruff check --output-format json, then <Findings items={load(...)} /> (tsc output loads with {raw: true})
-- coverage: <Coverage report={load("$BB_THREAD_STORAGE/cov/lcov.info", {raw: true})} />; before and after timings: <Benchmark />; an error with a stack: <StackTrace>
+- coverage: <Coverage report={load(".../lcov.info", {raw: true})} />; before and after timings: <Benchmark results={[{name, before, after}]} />; an error with a stack: <StackTrace trace={...} />; crash groups: <Crashes groups={...} />
 - code: <Snippet path="src/a.ts" from={10} to={40} />, never pasted; a change you describe: <Diff path="src/a.ts">unified patch</Diff>
-- your work in this checkout, live from bb: <Changes /> (files and diffs; target="uncommitted" or a sha, paths={["src/"]}), <Commits />, <PullRequest />; subthreads you started: <Threads /> (or ids={[...]}); the project's worktrees: <Environments />
-- a CI run: gh run view <id> --json name,displayTitle,status,conclusion,jobs,url > $BB_THREAD_STORAGE/run.json, then <Pipeline run={load("$BB_THREAD_STORAGE/run.json")} />
-- a long job, live: its log: cmd > $BB_THREAD_STORAGE/job.log 2>&1, then <LiveLog file="$BB_THREAD_STORAGE/job.log" command="cmd" />; its progress: have it rewrite $BB_THREAD_STORAGE/progress.json as {"done": 412, "total": 640, "label": "Tests", "eta": 95} (eta in seconds, optional), then <LiveProgress file=... />. Both re-read every 2 s on screen, as does any load() inside <Card state="live">.
-- big query results or CSVs: <DataGrid rows={load("$BB_THREAD_STORAGE/q.csv")} /> (sqlite3 -csv -header, psql --csv, duckdb -csv); a module or call graph: <Graph nodes={...} edges={[[from, to]]} />
-- a release in flight: keep $BB_THREAD_STORAGE/release.json current (version, build, checks, blockers), then <Release file=... /> follows it live
-Tests or a build that fully passed need one sentence and no block.`;
+- a CI run: gh run view <id> --json name,displayTitle,status,conclusion,jobs,url > $BB_THREAD_STORAGE/run.json, then <Pipeline run={load("$BB_THREAD_STORAGE/run.json")} />; a job's results over time: gh run list --json, then <RunHistory runs={load(...)} />
+- a long job, live: <LiveLog file="$BB_THREAD_STORAGE/job.log" command="cmd" />; its progress: have it rewrite $BB_THREAD_STORAGE/progress.json as {"done": 412, "total": 640, "label": "Tests", "eta": 95} (seconds), then <LiveProgress file=... />
+- big query results or CSVs: <DataGrid rows={load("$BB_THREAD_STORAGE/q.csv")} />
+- a release in flight: keep $BB_THREAD_STORAGE/release.json current (version, build, checks, blockers), then <Release file=... />
+Tests or a build that fully passed need one sentence and no block.
+
+These read bb live, no props needed:
+- this checkout: <Changes /> (target="uncommitted" or a sha, paths={["src/"]}), <Commits />, <PullRequest />, <DiffReview /> to comment on; the project's: <PullRequests /> (what blocks each), <Environments />, <GitGraph />
+- since the person last looked: <CatchUp />; all that waits on them: <Inbox />; subthreads: <Threads /> (ids={[...]}), when each worked or waited: <ThreadTimeline />; plan quota: <UsageLimits />; <Machines />
+
+Also made for one job (read their docs): Claims, statements you checked, each with a verdict; Sources, pages and files an answer rests on; ActionLog, what you changed outside the repo and its undo; Command, one the person should run themselves; AppPreview, a web app running on localhost; Tradeoffs, options compared in words; WorkGraph, tasks that wait on each other; ScreenFlow, the path through an app's screens; EnvCheck, settings set where; Treemap, what takes space.`;
+
+/**
+ * Components the code-work section teaches by use. The index leaves them out: listing them twice
+ * is what a session would pay for. Tests hold each to an actual mention there.
+ */
+export const TAUGHT: ReadonlySet<string> = new Set([
+  "Coverage", "Benchmark", "StackTrace", "Crashes", "Pipeline", "RunHistory", "LiveLog", "LiveProgress", "Release", "Changes", "Commits", "PullRequest", "DiffReview", "PullRequests",
+  "Environments", "GitGraph", "CatchUp", "Inbox", "Threads", "ThreadTimeline", "UsageLimits", "Machines", "Claims", "Sources", "ActionLog", "Command", "AppPreview", "Tradeoffs", "WorkGraph",
+  "ScreenFlow", "EnvCheck", "Treemap",
+]);
 
 function propLine(name: string, p: PropSpec): string {
   const type = p.values ? p.values.join("|") : p.type === "list" || p.type === "object" ? (p.shape ?? p.type) : p.type === "handler" ? "() => ..." : p.type === "state" ? '"stateName"' : p.type === "element" ? "<element/>" : p.type === "format" ? "format" : p.type;
@@ -106,16 +121,17 @@ export const SEARCH_ONLY: ReadonlySet<string> = new Set([
   "DeviceFrame", "TypeSpecimen", "Annotate", "ThemePreview", "Flashcards", "Walkthrough", "Timer", "Shader", "Sheet", "HttpExchange",
   "Waterfall", "ErDiagram", "QueryPlan", "SchemaDiff", "Redline", "Whiteboard", "StringsTable", "FileTree", "AssetGallery", "PdfViewer",
   "FontPreview", "Cells", "TimeZones", "Cron", "DateDiff", "AccessibilityAudit", "GeoHeatmap", "Forecast",
+  "Automations", "Distribution", "MotionCurve", "QrCode", "ApiExplorer", "FunctionPlot", "Scene", "Quiz", "VideoCompare", "AudioPlayer", "TerminalReplay", "DevServers",
 ]);
 
 /** What the search-only components cover, so an agent knows to search. */
-const SEARCH_TOPICS = "maps, spreadsheets, notebooks, PDFs, flame graphs, traces, schemas, calendars, time zones, flashcards";
+const SEARCH_TOPICS = "maps, spreadsheets, notebooks, PDFs, flame graphs, traces, schemas, OpenAPI, calendars, time zones, scheduled jobs, histograms, easing curves, QR codes, 3D, quizzes";
 
 /**
  * Rarely used components whose props need iris_docs before use anyway: the index names them
  * without their props.
  */
-export const NAME_ONLY: ReadonlySet<string> = new Set(["FunctionPlot", "Scene", "TerminalReplay", "Quiz", "VideoCompare", "AudioPlayer", "CodeTour", "Budget", "Estimate", "DevServers", "CompareGrid", "DecisionLog"]);
+export const NAME_ONLY: ReadonlySet<string> = new Set(["CodeTour", "Budget", "Estimate", "CompareGrid", "DecisionLog", "ReleaseSummary", "VideoPlayer"]);
 
 /**
  * The components agents use most, with what each prop takes, so writing one needs no lookup.
@@ -171,7 +187,7 @@ export function detailLine(name: string): string {
 
 /** One family's line: each indexed component with its prop names, * marking required ones. */
 function indexLine(group: string): string {
-  const cs = CATALOG.filter((c) => c.group === group && !SEARCH_ONLY.has(c.name) && !(c.name in DETAILED));
+  const cs = CATALOG.filter((c) => c.group === group && !SEARCH_ONLY.has(c.name) && !TAUGHT.has(c.name) && !(c.name in DETAILED));
   const entry = (c: ComponentSpec) => (NAME_ONLY.has(c.name) ? c.name : `${c.name}(${Object.entries(c.props).map(([n, p]) => n + (p.required ? "*" : "")).join(" ")})`);
   return cs.length ? `${group}: ${cs.map(entry).join(" ")}` : "";
 }

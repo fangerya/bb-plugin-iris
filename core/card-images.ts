@@ -8,6 +8,7 @@ import { type Scope, isElementValue, toText } from "./evaluate";
 import { normalizeCompareImages } from "./evidence";
 import { fileLabel, normalizeGallery, screenMatrix } from "./media";
 import type { CardRuntime } from "./program";
+import { readFlow } from "./screenflow";
 import { fitShape } from "./shape-hints";
 
 /** The option an image shows, when it sits in a <Variant>: the viewer can pick it. */
@@ -55,6 +56,12 @@ export function componentImages(name: string, props: Record<string, unknown>): C
     }
     case "Screens":
       return screenMatrix(props.shots, props.columns).shots.map((s) => ({ src: s.src, alt: `${s.screen} on ${s.column}`, caption: [s.screen, s.column, s.caption].filter(Boolean).join(" · ") }));
+    case "ScreenFlow":
+      return readFlow(props.steps).steps.flatMap((s, k) => (s.src ? [{ src: s.src, alt: s.title, caption: [`${k + 1}. ${s.title}`, s.note].filter(Boolean).join(" · ") }] : []));
+    case "AppPreview": {
+      const src = text(props.shot)?.trim();
+      return src ? [{ src, alt: text(props.title) ?? "The app", caption: text(props.title) }] : [];
+    }
     case "Compare":
       return normalizeCompareImages(props.images).map((i) => ({ src: i.src, alt: i.label, caption: i.label }));
     case "CompareGrid":

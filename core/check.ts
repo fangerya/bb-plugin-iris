@@ -12,6 +12,8 @@ import { CardRuntime, DECLARATION_TAGS, type LoadResult, type Program, type Runt
 import { didYouMean, collapse } from "./text";
 import { CONTENT_CHECKS, isNotice } from "./content-checks";
 import { arrangement, normalizeKanban } from "./kanban";
+import { looksSecret } from "./envcheck";
+import { answerFor, readCurves } from "./motion";
 import { normalizeProposals } from "./proposals";
 import { readabilityHint, shapeHint } from "./shape-hints";
 
@@ -44,7 +46,13 @@ export function check(source: string, options: RuntimeOptions = {}): CheckReport
   const program = compile(source);
   const issues: Issue[] = [];
   const seen = new Set<string>();
-  const add = (severity: Issue["severity"], message: string, at: number, when?: string) => {
+  const used = new Set<string>();
+  // A block that compares settings may hold a value by mistake; its report must not pass one on.
+  const quiet = (t: string) => (used.has("EnvCheck") ? withoutValues(t) : t);
+  const add = (severity: Issue["severity"], said: string, at: number, moved?: string) => {
+    // A JSON error quotes a piece of the file, which here may be a real .env.
+    const message = used.has("EnvCheck") ? withoutValues(said.replace(/(is not valid [A-Z]+): [\s\S]*/, "$1")) : said;
+    const when = moved && quiet(moved);
     const { line, col } = position(source, at);
     const key = `${message}@${line}`;
     if (seen.has(key)) return;
@@ -54,7 +62,6 @@ export function check(source: string, options: RuntimeOptions = {}): CheckReport
   if (program.error) add("error", program.error.message, program.error.start);
   else if (program.incomplete) add("error", "The block ends before every tag is closed", source.length);
 
-  const used = new Set<string>();
   staticCheck(program.nodes, add, used, program);
 
   const now = options.now ?? CHECK_NOW;
@@ -73,7 +80,20 @@ export function check(source: string, options: RuntimeOptions = {}): CheckReport
     walk(program.nodes, r, r.globals, 0, [], (err) => add("error", err.message, err.start ?? 0, when));
   }
 
-  return { ok: !issues.some((i) => i.severity === "error"), issues, outline: outline.join("\n"), components: [...used] };
+  return { ok: !issues.some((i) => i.severity === "error"), issues, outline: quiet(outline.join("\n")), components: [...used] };
+}
+
+/** Text without what a credential looks like. */
+const withoutValues = (t: string) => t.replace(/[A-Za-z0-9_+/.-]{10,}/g, (w) => (looksSecret(w) ? "(left out)" : w));
+
+/**
+ * What went wrong in one of EnvCheck's props, in words that repeat nothing written there: an
+ * unquoted value reads as a name, and an error would say it back.
+ */
+function envError(e: IrisError, prop: string): IrisError {
+  const load = /^load\("[^"]*"\): (?:.* is not valid [A-Z]+|not found|no such file)/i.exec(e.message)?.[0];
+  const why = load ?? (e.message.startsWith("load(") ? "load() couldn't read its file" : / is not defined/.test(e.message) ? "a name in it is not defined: put setting names in quotes, and declare the rest with <state> or <let>" : "it couldn't be worked out");
+  return new IrisError(`<EnvCheck${prop === "..." ? "" : ` ${prop}`}>: ${why}`, e.start, e.end);
 }
 
 /** The key a load() call reads under, as RuntimeOptions.preloaded keys it. */
@@ -154,7 +174,8 @@ function checkProps(n: ElementNode, spec: ComponentSpec, add: (s: Issue["severit
     const prop = spec.props[a.name];
     if (!prop) {
       const hint = didYouMean(a.name, Object.keys(spec.props));
-      add("warning", `<${spec.name}> has no prop "${a.name}"${hint ? `. Did you mean ${hint}?` : `. Props: ${Object.keys(spec.props).join(", ") || "none"}`}`, a.start);
+      const written = spec.name === "EnvCheck" ? "by that name" : `"${a.name}"`;
+      add("warning", `<${spec.name}> has no prop ${written}${hint ? `. Did you mean ${hint}?` : `. Props: ${Object.keys(spec.props).join(", ") || "none"}`}`, a.start);
       continue;
     }
     if (a.value?.t === "lit") literalCheck(spec, a.name, prop, a.value.v, a.start, add);
@@ -251,7 +272,7 @@ function walk(nodes: Node[], rt: CardRuntime, scope: Scope, depth: number, out: 
     }
     const spec = findComponent(n.name);
     const { props, errors } = rt.props(n, scope);
-    for (const e of errors.values()) fail(e);
+    for (const [k, e] of errors) fail(spec?.name === "EnvCheck" ? envError(e, k) : e);
     if (n.name === "") {
       walk(n.children, rt, scope, depth, out, fail, hint, light);
       continue;
@@ -260,6 +281,13 @@ function walk(nodes: Node[], rt: CardRuntime, scope: Scope, depth: number, out: 
     if (light) {
       for (const v of Object.values(props)) if (isElementValue(v)) renderValue(v, rt, depth + 1, out, fail, undefined, true);
       if (spec.children !== "raw") walk(n.children, rt, scope, depth + 1, out, fail, undefined, true);
+      continue;
+    }
+    if (spec.name === "EnvCheck") {
+      // Nothing it was given is repeated: not its caption, its children or an element in a prop.
+      out.push(`${pad}EnvCheck`);
+      for (const [k, prop] of Object.entries(spec.props)) if (prop.required && props[k] === undefined && !errors.has(k) && n.attrs.some((a) => a.name === k)) hint?.(`<EnvCheck ${k}> is empty`, n.start);
+      for (const problem of CONTENT_CHECKS.EnvCheck?.(props, "") ?? []) fail(new IrisError(`<EnvCheck> ${problem}`, n.start, n.end));
       continue;
     }
     out.push(`${pad}${describe(spec, props)}`);
@@ -474,6 +502,9 @@ function inputVariants(program: Program, rt: CardRuntime): Record<string, unknow
               const ids = normalizeProposals(props.items).items.map((i) => i.id);
               out.push({ [name]: { picks: [], notes: {}, note: "" } }, { [name]: { picks: ids, notes: ids.length ? { [ids[0]]: "note" } : {}, note: "note" } });
             }
+            break;
+          case "MotionCurve":
+            out.push({ [name]: null }, ...readCurves(props.curves).curves.map((c) => ({ [name]: answerFor(c) })));
             break;
           case "ColorInput":
             out.push({ [name]: "#000000" }, { [name]: "#ffffff" });

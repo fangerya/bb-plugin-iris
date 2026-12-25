@@ -402,3 +402,101 @@ export const MAX_ENVIRONMENTS = 40;
 export function sortEnvironments(list: EnvironmentInfo[]): EnvironmentInfo[] {
   return [...list].sort((a, b) => Number(b.current) - Number(a.current) || Number(b.threads.length > 0) - Number(a.threads.length > 0) || b.updatedAt - a.updatedAt);
 }
+
+// ---------- Graph (bb:graph) ----------
+
+/** One checked-out branch as bb's git status gives it: its commits since it left the base, oldest first. */
+export interface GraphCheckout {
+  branch: string | null;
+  current: boolean;
+  head: string | null;
+  /** The commit it left the base at. */
+  fork: string | null;
+  ahead: number | null;
+  behind: number | null;
+  commits: { sha: string; subject: string; author: string; at: number }[];
+}
+
+export interface GraphCommitRow {
+  sha: string;
+  parents: string[];
+  subject: string;
+  author: string;
+  /** Epoch ms; null where only the commit's id is known (a commit on the base). */
+  at: number | null;
+  refs: string[];
+  /** About how many commits lie between this one and its parent, unread. */
+  skipped?: number;
+  /** About how many newer commits its line has, unread. */
+  above?: number;
+}
+
+export interface GraphData {
+  branch: string | null;
+  base: string;
+  branches: { name: string; ahead: number | null; behind: number | null; current: boolean }[];
+  commits: GraphCommitRow[];
+  /** Local branches with no checkout, by name: their commits aren't read. */
+  undrawn: string[];
+  /** 1 or more when there are further branches past the cap. */
+  more: number;
+}
+
+export type GraphResult = ({ ok: true; environmentId: string } & GraphData) | ProjectFailure;
+
+export const MAX_GRAPH_ROWS = 400;
+
+/**
+ * Checkouts as one history: every branch's commits on the point it left the base at, and those
+ * points in order along the base. bb gives no parents, so a merge inside a branch reads as a plain
+ * commit; how far behind the base each point is puts them in order and says how much lies between.
+ */
+export function composeGraph(base: string, checkouts: GraphCheckout[], names: { names: string[]; more: boolean } | null): GraphData {
+  const rows = new Map<string, GraphCommitRow>();
+  const stem = new Map<string, number>();
+  const branches: GraphData["branches"] = [];
+  let left = 0;
+  for (const c of checkouts) {
+    if (!c.branch || branches.some((b) => b.name === c.branch)) continue;
+    // On the base itself, or with nothing of its own, the branch's tip is a point on the base's line.
+    const fork = c.fork ?? (c.commits.length ? null : c.head);
+    if (fork) stem.set(fork, Math.min(stem.get(fork) ?? Infinity, c.behind ?? 0));
+    branches.push({ name: c.branch, ahead: c.ahead ?? (c.commits.length || null), behind: c.behind, current: c.current });
+    let parent = fork;
+    for (const commit of c.commits) {
+      if (!rows.has(commit.sha)) {
+        if (rows.size >= MAX_GRAPH_ROWS) {
+          left++;
+          continue;
+        }
+        rows.set(commit.sha, { ...commit, parents: parent ? [parent] : [], refs: [] });
+      }
+      parent = commit.sha;
+    }
+    const tip = parent && rows.has(parent) ? parent : fork;
+    if (tip && !rows.has(tip)) rows.set(tip, { sha: tip, parents: [], subject: "", author: "", at: null, refs: [] });
+    if (tip) rows.get(tip)!.refs.push(c.current ? `HEAD -> ${c.branch}` : c.branch);
+  }
+  const points = [...stem].sort((a, b) => a[1] - b[1]);
+  points.forEach(([sha, behind], k) => {
+    const row = rows.get(sha) ?? { sha, parents: [], subject: "", author: "", at: null, refs: [] };
+    rows.set(sha, row);
+    const next = points[k + 1];
+    // A point that is itself another branch's commit already knows its parent.
+    if (next && !row.parents.length) {
+      row.parents = [next[0]];
+      const between = next[1] - behind - 1;
+      if (between > 0) row.skipped = between;
+    }
+    if (k === 0 && behind > 0) row.above = behind;
+  });
+  const drawn = new Set(branches.map((b) => b.name));
+  return {
+    branch: checkouts.find((c) => c.current)?.branch ?? null,
+    base,
+    branches,
+    commits: [...rows.values()],
+    undrawn: (names?.names ?? []).filter((n) => !drawn.has(n)),
+    more: names?.more || left > 0 ? 1 : 0,
+  };
+}

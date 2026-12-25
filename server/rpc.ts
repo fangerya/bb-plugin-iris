@@ -7,6 +7,7 @@ import type { ProjectSource } from "../project-source";
 import { rpcContract } from "../shared/rpc";
 import type { createWebSource } from "../web-source";
 import { MAX_LIST_FILES, type Files } from "./files";
+import type { createPreview } from "./preview";
 import type { createState } from "./state";
 import type { Strip } from "./strip";
 
@@ -35,9 +36,10 @@ export function registerRpc(
     web: ReturnType<typeof createWebSource>;
     webLookups: () => boolean;
     strip: Strip;
+    preview: ReturnType<typeof createPreview>;
   },
 ) {
-  const { files, state, project, bbData, web, strip } = deps;
+  const { files, state, project, bbData, web, strip, preview } = deps;
   type Handlers = Parameters<typeof bb.rpc.register<typeof rpcContract>>[1];
   const handlers: Handlers = {
       load_file: ({ threadId, path: p, raw, tail, since }, ctx) => files.loadFileSince(threadId, p, raw === true, tail === true, ctx?.experimental_signal, since),
@@ -47,9 +49,9 @@ export function registerRpc(
       file_url: ({ threadId, path: p }) => files.fileUrl(threadId, p),
       folder_files: ({ threadId, path: p, limit }) => files.folderFiles(threadId, p, Math.min(MAX_LIST_FILES, limit ?? 400)),
       message_media: ({ threadId, messageId, seq }) => strip.messageMedia(threadId, messageId, seq),
-      async thread_info({ threadId }) {
+      async thread_info({ threadId, fresh }) {
         try {
-          const r = await files.threadRoots(threadId);
+          const r = await files.threadRoots(threadId, fresh);
           return { environmentId: r.environmentId, hostId: r.workspace?.hostId ?? r.storage?.hostId ?? null, workspacePath: r.workspace?.path ?? null, storagePath: r.storage?.path ?? null };
         } catch {
           return { environmentId: null, hostId: null, workspacePath: null, storagePath: null };
@@ -81,6 +83,7 @@ export function registerRpc(
       map_tile: ({ z, x, y }) => web.tile(z, x, y),
       geocode: ({ queries }, ctx) => web.geocode(queries, ctx?.experimental_signal),
       photo_search: ({ query, width }) => web.photo(query, width),
+      preview_look: (input) => preview.look(input),
   };
   bb.rpc.register(rpcContract, ownCallersOnly(bb.pluginId, handlers));
 }

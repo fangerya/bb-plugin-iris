@@ -6,6 +6,7 @@ export type Parsed = { ok: true; value: unknown } | { ok: false; error: string }
 export function parseDataFile(path: string, text: string): Parsed {
   const body = text.startsWith("﻿") ? text.slice(1) : text;
   const ext = /\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
+  let row = 0;
   try {
     switch (ext) {
       case "json":
@@ -13,7 +14,7 @@ export function parseDataFile(path: string, text: string): Parsed {
         return { ok: true, value: JSON.parse(body) };
       case "jsonl":
       case "ndjson":
-        return { ok: true, value: body.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) };
+        return { ok: true, value: body.split("\n").flatMap((l, i) => ((row = i + 1), l.trim() ? [JSON.parse(l)] : [])) };
       case "csv":
         return { ok: true, value: delimited(body, ",") };
       case "tsv":
@@ -31,8 +32,18 @@ export function parseDataFile(path: string, text: string): Parsed {
       }
     }
   } catch (cause) {
-    return { ok: false, error: `${path} is not valid ${ext.toUpperCase()}: ${cause instanceof Error ? cause.message : String(cause)}` };
+    return { ok: false, error: `${path} is not valid ${ext.toUpperCase()}${row ? `: line ${row} can't be read` : whereItBroke(body, cause)}` };
   }
+}
+
+/** Where a JSON file broke, never what it holds: the parser's own message quotes the text, which may be a secret. */
+function whereItBroke(body: string, cause: unknown): string {
+  const message = cause instanceof Error ? cause.message : "";
+  if (/end of JSON input|Unterminated/i.test(message)) return ": it ends too early";
+  const at = /at position (\d+)/.exec(message);
+  if (!at) return "";
+  const before = body.slice(0, Number(at[1])).split("\n");
+  return `: something is off at line ${before.length}, column ${before[before.length - 1].length + 1}`;
 }
 
 /** RFC 4180 CSV with quoted fields; numbers and booleans become values. */

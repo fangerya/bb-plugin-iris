@@ -8,7 +8,7 @@ import {
   ChevronsLeftRight, ChevronsUpDown, Circle, CircleCheck, CircleDashed, CircleMinus, CircleX, Code, Columns2, Copy, CornerDownRight, ExternalLink,
   Eye, File, Folder, FolderOpen, Info, Lightbulb, Minus, PanelRightOpen, Paperclip, PartyPopper, Pause, Play, Plus, Quote, RotateCcw, Rows2, Scan,
   Search, Sparkles, Star, TriangleAlert, X,
-  CircleAlert, CircleSlash, FileDiff, FileMinus, FilePlus, FileSymlink, FolderGit2, GitBranch, GitCommitHorizontal, GitMerge,
+  CircleAlert, CirclePlay, CircleSlash, FileDiff, FileMinus, FilePlus, FileSymlink, FolderGit2, GitBranch, GitCommitHorizontal, GitMerge,
   GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Layers, LoaderCircle, RefreshCw, Workflow,
   GlobeLock, ImageOff, Images, Lock, MapPin, MapPinOff, Route,
   ArrowLeft, Flag, Shuffle,
@@ -18,7 +18,9 @@ import {
   ClockAlert, Download, EyeOff, Feather, FilePenLine, FileQuestion, FileX, FlaskConical, Gauge, Globe, GripVertical, Group, KeyRound, Languages,
   LayoutGrid, Link, ListChecks, Loader, Monitor, MonitorOff, Moon, MoveHorizontal, MoveUpRight, OctagonAlert, PanelLeft, Pencil, Pipette, Radio,
   Radius, Rocket, Rows3, Scale, ScanSearch, SearchX, ServerOff, Sigma, Smartphone, Square, SquareArrowOutUpRight, SquareFunction, SquareRoundCorner,
-  SquareTerminal, StickyNote, Table2, Terminal, TextCursorInput, Timer, Trash2, UserRound, WifiOff,
+  SquareTerminal, StickyNote, Table2, Tablet, Tag, Terminal, TextCursorInput, Timer, Trash2, UserRound, WifiOff,
+  CircleDot, Cloud, FilePlus2, FolderInput, Laptop, PackagePlus, Server, Settings2,
+  ChartGantt, GitCompare, GitFork, History, Inbox,
   type IconNode,
 } from "lucide";
 import { loadChunk } from "./chunks";
@@ -31,7 +33,7 @@ const CORE: Record<string, IconNode> = {
   ChevronsLeftRight, ChevronsUpDown, Circle, CircleCheck, CircleDashed, CircleMinus, CircleX, Code, Columns2, Copy, CornerDownRight, ExternalLink,
   Eye, File, Folder, FolderOpen, Info, Lightbulb, Minus, PanelRightOpen, Paperclip, PartyPopper, Pause, Play, Plus, Quote, RotateCcw, Rows2, Scan,
   Search, Sparkles, Star, TriangleAlert, X,
-  CircleAlert, CircleSlash, FileDiff, FileMinus, FilePlus, FileSymlink, FolderGit2, GitBranch, GitCommitHorizontal, GitMerge,
+  CircleAlert, CirclePlay, CircleSlash, FileDiff, FileMinus, FilePlus, FileSymlink, FolderGit2, GitBranch, GitCommitHorizontal, GitMerge,
   GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Layers, LoaderCircle, RefreshCw, Workflow,
   GlobeLock, ImageOff, Images, Lock, MapPin, MapPinOff, Route,
   ArrowLeft, Flag, Shuffle,
@@ -41,7 +43,9 @@ const CORE: Record<string, IconNode> = {
   ClockAlert, Download, EyeOff, Feather, FilePenLine, FileQuestion, FileX, FlaskConical, Gauge, Globe, GripVertical, Group, KeyRound, Languages,
   LayoutGrid, Link, ListChecks, Loader, Monitor, MonitorOff, Moon, MoveHorizontal, MoveUpRight, OctagonAlert, PanelLeft, Pencil, Pipette, Radio,
   Radius, Rocket, Rows3, Scale, ScanSearch, SearchX, ServerOff, Sigma, Smartphone, Square, SquareArrowOutUpRight, SquareFunction, SquareRoundCorner,
-  SquareTerminal, StickyNote, Table2, Terminal, TextCursorInput, Timer, Trash2, UserRound, WifiOff,
+  SquareTerminal, StickyNote, Table2, Tablet, Tag, Terminal, TextCursorInput, Timer, Trash2, UserRound, WifiOff,
+  CircleDot, Cloud, FilePlus2, FolderInput, Laptop, PackagePlus, Server, Settings2,
+  ChartGantt, GitCompare, GitFork, History, Inbox,
 };
 
 let all: Record<string, IconNode> | null = null;

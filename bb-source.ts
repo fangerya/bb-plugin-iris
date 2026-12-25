@@ -6,18 +6,30 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { parseBbSource } from "./core/bb-data";
 import { waitingItemOf } from "./core/thread-status";
+import { type TimelineEvent, TIMELINE_EVENTS, readEvent, spansFromEvents } from "./core/thread-timeline";
 import type { ProjectSource } from "./project-source";
-import { TtlCache } from "./server/cache";
+import { Lru, TtlCache } from "./server/cache";
+import { type WorkSource, createWorkSource } from "./work-source";
 
 type Answer = { ok: true; value: unknown } | { ok: false; error: string };
 
 /** How long an answer stays fresh: thread state changes fast, git and PRs slower, account-wide data slowest. */
-const CACHE_MS: Record<string, number> = { terminals: 2000, thread: 3000, threads: 4000, waiting: 3000, pr: 10_000, commits: 8000, changes: 8000, environments: 8000, usage: 30_000, machines: 15_000, plugins: 30_000 };
+const CACHE_MS: Record<string, number> = { terminals: 2000, thread: 3000, threads: 4000, waiting: 3000, pr: 10_000, commits: 8000, changes: 8000, environments: 8000, graph: 10_000, usage: 30_000, machines: 15_000, plugins: 30_000, prs: 5000, since: 15_000 };
+/** Threads with their timeline: a read per busy thread, so it answers less often. */
+const TIMELINE_MS = 10_000;
 const MAX_THREADS = 60;
 const MAX_USAGE_THREADS = 30;
 /** Subthreads whose pending interactions bb:waiting reads; only those bb marks as waiting are asked. */
 const MAX_WAITING_THREADS = 20;
 const SHARE_MS = 1000;
+/** bb:threads?timeline=1 reads the events of this many threads (the latest ones), a few at once. */
+export const MAX_TIMELINE_THREADS = 24;
+const TIMELINE_AT_ONCE = 6;
+/** bb's largest page of events, and how many pages a thread's first read takes. */
+const EVENT_PAGE = 100;
+const FIRST_PAGES = 2;
+/** Events kept per thread; a card open for days drops the oldest. */
+const MAX_EVENTS = 1000;
 
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -34,7 +46,7 @@ export function outputBytes(v: string | undefined): number {
   return Math.min(16_384, Math.max(256, Number.isFinite(n) && n > 1 ? n : 4096));
 }
 
-export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
+export function createBbSource(bb: BbPluginApi, project: ProjectSource, work: WorkSource = createWorkSource(bb, project)) {
   const sdk = bb.sdk;
   const cache = new TtlCache<Answer>(500);
 
@@ -135,7 +147,62 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
       const withUsage = await Promise.all(out.slice(0, MAX_USAGE_THREADS).map(async (row) => ({ ...row, ...(row.id ? await contextOf(row.id) : {}) })));
       return { ok: true, value: [...withUsage, ...out.slice(MAX_USAGE_THREADS)] };
     }
+    if (flag(query.timeline)) return { ok: true, value: await withTimeline(out) };
     return { ok: true, value: out };
+  }
+
+  // Each thread's timeline events, kept between reads: a thread that is idle and unchanged costs
+  // nothing, and a busy one only asks for what came after the last event seen.
+  const histories = new Lru<string, { events: TimelineEvent[]; truncated: boolean; stamp: string }>(300);
+
+  async function historyOf(threadId: string, stamp: string, active: boolean) {
+    const had = histories.get(threadId);
+    if (had && !active && had.stamp === stamp) return had;
+    const page = async (at: { afterSeq?: number; beforeSeq?: number; order: "asc" | "desc" }) => ((await sdk.threads.events.list({ threadId, limit: EVENT_PAGE, types: TIMELINE_EVENTS, ...at })) as unknown[]).map(readEvent).filter((e): e is TimelineEvent => e !== null);
+    if (had?.events.length) {
+      const fresh = await page({ afterSeq: had.events[had.events.length - 1].seq, order: "asc" });
+      const all = [...had.events, ...fresh];
+      // A full page means more came since: the next read continues from it, so the stamp stays old.
+      const next = { events: all.slice(-MAX_EVENTS), truncated: had.truncated || all.length > MAX_EVENTS, stamp: fresh.length < EVENT_PAGE ? stamp : "" };
+      histories.set(threadId, next);
+      return next;
+    }
+    let events: TimelineEvent[] = [];
+    let truncated = false;
+    for (let k = 0; k < FIRST_PAGES; k++) {
+      const older = await page({ order: "desc", ...(events.length ? { beforeSeq: events[0].seq } : {}) });
+      events = [...older.sort((a, b) => a.seq - b.seq), ...events];
+      truncated = older.length === EVENT_PAGE;
+      if (!truncated) break;
+    }
+    const next = { events, truncated, stamp };
+    histories.set(threadId, next);
+    return next;
+  }
+
+  /** When each thread worked, waited and stopped; null spans when bb couldn't say. */
+  async function withTimeline<T extends { id: string | null; status: string; waitingOnYou: boolean; updatedAt: number | null }>(rows: T[]): Promise<(T & { spans?: unknown; truncated?: boolean; unread?: true })[]> {
+    const latest = new Set([...rows].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).slice(0, MAX_TIMELINE_THREADS));
+    const out: (T & { spans?: unknown; truncated?: boolean })[] = rows.filter((r) => latest.has(r));
+    for (let k = 0; k < out.length; k += TIMELINE_AT_ONCE) {
+      await Promise.all(
+        out.slice(k, k + TIMELINE_AT_ONCE).map(async (row, n) => {
+          const failed = row.status === "error" || row.status === "failed";
+          const active = !failed && row.status !== "idle";
+          try {
+            const h = await historyOf(String(row.id), `${row.updatedAt}|${row.status}|${row.waitingOnYou}`, active || row.waitingOnYou);
+            out[k + n] = { ...row, spans: spansFromEvents(h.events, { active, waiting: row.waitingOnYou, failed }), truncated: h.truncated };
+          } catch {
+            // One slow answer keeps the last history read, if there is one.
+            const old = histories.peek(String(row.id));
+            out[k + n] = old ? { ...row, spans: spansFromEvents(old.events, { active, waiting: row.waitingOnYou, failed }), truncated: old.truncated } : { ...row, spans: null };
+          }
+        }),
+      );
+    }
+    if (out.length && out.every((r) => r.spans === null)) throw new Error("the threads' events can't be read");
+    // The older ones are named without their history, so a card can say they are left out.
+    return [...out, ...rows.filter((r) => !latest.has(r)).map((r) => ({ ...r, spans: null, unread: true as const }))];
   }
 
   /** The pending interactions of one thread as waiting items; nothing when bb can't list them. */
@@ -198,10 +265,24 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     return { ok: true, value: lines };
   }
 
+  /** Running threads per machine, only counted: no thread is named. */
+  async function runningByHost(): Promise<Map<string, number> | null> {
+    try {
+      const rows = (await sdk.threads.listRunning()) as unknown;
+      if (!Array.isArray(rows)) return null;
+      const out = new Map<string, number>();
+      for (const row of rows.map(asRecord)) if (str(row.hostId)) out.set(String(row.hostId), (out.get(String(row.hostId)) ?? 0) + 1);
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
   async function machines(): Promise<Answer> {
-    const r = (await sdk.hosts.list()) as unknown;
+    // The running threads are one call for every machine. When it fails the count is null, not zero.
+    const [r, running] = await Promise.all([sdk.hosts.list() as Promise<unknown>, runningByHost()]);
     const list = Array.isArray(r) ? r : ((asRecord(r).hosts as unknown[]) ?? []);
-    return { ok: true, value: list.map(asRecord).map((h) => ({ name: str(h.name) ?? str(h.id) ?? "", status: str(h.status) ?? "unknown", lastSeenAt: h.lastSeenAt ?? null })) };
+    return { ok: true, value: list.map(asRecord).map((h) => ({ id: str(h.id), name: str(h.name) ?? str(h.id) ?? "", status: str(h.status) ?? "unknown", lastSeenAt: h.lastSeenAt ?? null, kind: str(h.kind), threads: running && str(h.id) ? (running.get(String(h.id)) ?? 0) : null })) };
   }
 
   async function plugins(): Promise<Answer> {
@@ -264,6 +345,14 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     return { ok: true, value: r.environments.map((e) => ({ branch: e.branch, current: e.current, threads: e.threads.map((t) => ({ id: t.id, title: t.title, status: t.status, waitingOnYou: t.needsInput })), changedFiles: e.changedFiles, ahead: e.ahead, pullRequest: e.pullRequest })) };
   }
 
+  /** The project's checked-out branches as one history, for GitGraph. */
+  async function graph(threadId: string): Promise<Answer> {
+    const r = await project.graph(threadId);
+    if (!r.ok) return { ok: false, error: r.error };
+    const { ok: _ok, environmentId: _environmentId, ...value } = r;
+    return { ok: true, value };
+  }
+
   async function answer(threadId: string | null, spec: string): Promise<Answer> {
     const parsed = parseBbSource(spec);
     if (!parsed.ok) return parsed;
@@ -273,11 +362,17 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
     try {
       if (name === "thread") return await thread(threadId as string);
       if (name === "threads") return await threads(threadId as string, query);
-      if (name === "waiting") return await waiting(threadId as string);
+      if (name === "waiting") {
+        if (query.scope !== undefined && query.scope !== "all") return { ok: false, error: `scope "${query.scope}" isn't an option of bb:waiting; use scope=all or leave it out` };
+        return query.scope === "all" ? await work.waitingAll(threadId as string) : await waiting(threadId as string);
+      }
+      if (name === "prs") return await work.prs(threadId as string, query);
+      if (name === "since") return await work.since(threadId as string, query);
       if (name === "usage") return await usage();
       if (name === "machines") return await machines();
       if (name === "plugins") return await plugins();
       if (name === "terminals") return await terminals(threadId as string, query);
+      if (name === "graph") return await graph(threadId as string);
       return await fromProject(threadId as string, name);
     } catch (e) {
       return { ok: false, error: `bb couldn't read bb:${name}: ${message(e)}` };
@@ -294,7 +389,7 @@ export function createBbSource(bb: BbPluginApi, project: ProjectSource) {
       const parsed = parseBbSource(spec);
       if (!parsed.ok) return Promise.resolve(parsed);
       const key = GLOBAL.has(parsed.name) ? `\0${spec}` : `${threadId ?? ""}\0${spec}`;
-      return cache.get(key, CACHE_MS[parsed.name] ?? 3000, () => answer(threadId, spec), (a) => a.ok);
+      return cache.get(key, flag(parsed.query.timeline) ? TIMELINE_MS : (CACHE_MS[parsed.name] ?? 3000), () => answer(threadId, spec), (a) => a.ok);
     },
   };
 }

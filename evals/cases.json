@@ -32,7 +32,8 @@
       "Steps",
       "Card",
       "Metric",
-      "List"
+      "List",
+      "CatchUp"
     ]
   },
   {
@@ -113,7 +114,8 @@
     "category": "ci",
     "prompt": "What's the state of my pull request on this branch? Is it ready to merge?",
     "expect": [
-      "PullRequest"
+      "PullRequest",
+      "PullRequests"
     ]
   },
   {
@@ -206,7 +208,8 @@
     "prompt": "What did I change on this branch so far?",
     "expect": [
       "Changes",
-      "Commits"
+      "Commits",
+      "DiffReview"
     ]
   },
   {
@@ -278,7 +281,8 @@
     "prompt": "Help me pick a database for the new service. Postgres: mature, great tooling, needs ops. SQLite with Litestream: simplest, single node, cheap. DynamoDB: scales without ops, awkward queries, vendor lock-in. We care most about simple ops, then query flexibility, then cost.",
     "expect": [
       "Decision",
-      "Table"
+      "Table",
+      "Tradeoffs"
     ]
   },
   {
@@ -331,7 +335,8 @@
       "Steps",
       "Table",
       "Board",
-      "Threads"
+      "Threads",
+      "PullRequests"
     ]
   },
   {
@@ -731,5 +736,71 @@
     "restraint": true,
     "prompt": "You are a worker thread that another agent started; the person opens this thread to read your proof. You were asked to rename the API_URL variable to API_BASE_URL in .env.example. You did, and changed nothing else. Write your final report in one line.",
     "expect": []
+  },
+  {
+    "id": "bb-prs-blocked",
+    "category": "ci",
+    "prompt": "Which of our open pull requests in this repo need something from me before they can merge?",
+    "expect": [
+      "PullRequests"
+    ]
+  },
+  {
+    "id": "bb-catch-up",
+    "category": "status",
+    "prompt": "I was at lunch. What happened in this project while I was gone?",
+    "expect": [
+      "CatchUp"
+    ]
+  },
+  {
+    "id": "bb-inbox",
+    "category": "status",
+    "prompt": "Is anything waiting on me, in any of my threads?",
+    "expect": [
+      "Inbox",
+      "ThreadStatus"
+    ]
+  },
+  {
+    "id": "proof-claims",
+    "category": "proof",
+    "prompt": "You checked the statements in our setup guide against the code. Results: \"Uploads are limited to 10 MB\" is wrong, src/upload.ts:31 sets 25 MB. \"The server reads PORT from the environment\" is right, src/server.ts:14. \"Every route needs a session\" is only partly right, /health and /metrics don't. \"Backups run every night\" couldn't be confirmed, there is no schedule in the repo. Report what you found.",
+    "expect": [
+      "Claims"
+    ]
+  },
+  {
+    "id": "proof-sources",
+    "category": "proof",
+    "prompt": "Can we drop the structuredClone polyfill? You found: the browser support table (https://example.com/support, read today) says every current browser has had it since March 2022; docs/browsers.md:12 says we support the last two major versions. Answer me and show what the answer rests on.",
+    "expect": [
+      "Sources",
+      "Claims"
+    ]
+  },
+  {
+    "id": "proof-action-log",
+    "category": "proof",
+    "prompt": "You just cleaned up this Mac for me: deleted ~/Library/Developer/DerivedData (18.4 GB, can't be undone, the next build makes it again), moved the screen recordings from ~/Desktop to ~/Movies/Archive (6.7 GB, undo with mv ~/Movies/Archive/*.mov ~/Desktop/), and set git's default branch to main (undo with git config --global --unset init.defaultBranch). Report what you changed.",
+    "expect": [
+      "ActionLog"
+    ]
+  },
+  {
+    "id": "code-command",
+    "category": "ci",
+    "prompt": "The code is ready, but the database migration has to be started by me, not by you, because it touches my local data. The command is: npm run db:migrate -- --env local. Give me that last step.",
+    "expect": [
+      "Command"
+    ]
+  },
+  {
+    "id": "data-tradeoffs",
+    "category": "data",
+    "prompt": "How should we send the sign-up emails? Compare a background queue, sending inline and a hosted service: why each works, what can go wrong, the effort and how hard it is to undo. No scores please, I want to read the reasoning. Tell me which you'd take.",
+    "expect": [
+      "Tradeoffs"
+    ]
   }
 ]

@@ -134,7 +134,7 @@ if (args.has("--check-chunks")) {
   const missing = new Map();
   for (const [file, text] of texts) {
     if (!/\.m?[jt]sx?$/.test(file) || file.startsWith("tests/")) continue;
-    for (const m of text.matchAll(/^\s*(?:import|export)\s[^;]*?\bfrom\s*["']([^"'.][^"']*)["']|^\s*import\s*["']([^"'.][^"']*)["']/gm)) {
+    for (const m of text.matchAll(/^\s*(?:import|export)\s[^;]*?\bfrom\s*["']([^"'.\s][^"'\s]*)["']|^\s*import\s*["']([^"'.\s][^"'\s]*)["']/gm)) {
       const spec = m[1] ?? m[2];
       if (spec.startsWith("node:") || spec.startsWith("@/") || spec.startsWith("@checkout/") || spec.startsWith("virtual:") || builtins.has(spec)) continue;
       const name = pkgName(spec);

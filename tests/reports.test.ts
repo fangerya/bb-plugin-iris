@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeBench, normalizeCoverage, normalizeFindings, normalizeTests } from "../core/reports";
 import { delimited, parseDataFile } from "../core/data";
-import { mainInstructions, ASK_INSTRUCTIONS, CODE_WORK_INSTRUCTIONS, DETAILED, NAME_ONLY, REPORT_COMPONENTS, SEARCH_ONLY, detailLine, docsFor, docsSearch, fullInstructions, indexSections, referenceSections, reportInstructions, searchComponents, SECTION_LIMIT } from "../core/prompt";
+import { mainInstructions, ASK_INSTRUCTIONS, CODE_WORK_INSTRUCTIONS, DETAILED, NAME_ONLY, REPORT_COMPONENTS, SEARCH_ONLY, TAUGHT, detailLine, docsFor, docsSearch, fullInstructions, indexSections, referenceSections, reportInstructions, searchComponents, SECTION_LIMIT } from "../core/prompt";
 import { CATALOG, GROUPS } from "../core/catalog";
 
 describe("reports", () => {
@@ -68,6 +68,12 @@ describe("prompt", () => {
         expect(all, c.name).not.toMatch(new RegExp(`\\b${c.name}\\b`));
         continue;
       }
+      if (TAUGHT.has(c.name)) {
+        // Taught by use in the code-work section, so not listed twice.
+        expect(CODE_WORK_INSTRUCTIONS, c.name).toMatch(new RegExp(`<${c.name} |[:;] ${c.name}, `));
+        expect(all, c.name).not.toMatch(new RegExp(` ${c.name}[( \\n]`));
+        continue;
+      }
       if (c.name in DETAILED) expect(all, c.name).toContain(`- ${c.name}: `);
       else if (NAME_ONLY.has(c.name)) expect(all, c.name).toMatch(new RegExp(` ${c.name}( |\\n)`));
       else expect(all, c.name).toMatch(new RegExp(` ${c.name}\\(`));
@@ -91,9 +97,10 @@ describe("prompt", () => {
   });
   it("names only real components in its lists, each in one tier", () => {
     const names = new Set(CATALOG.map((c) => c.name));
-    for (const n of [...SEARCH_ONLY, ...NAME_ONLY, ...Object.keys(DETAILED), ...REPORT_COMPONENTS]) expect(names.has(n), n).toBe(true);
+    for (const n of [...SEARCH_ONLY, ...NAME_ONLY, ...TAUGHT, ...Object.keys(DETAILED), ...REPORT_COMPONENTS]) expect(names.has(n), n).toBe(true);
     for (const n of SEARCH_ONLY) expect(NAME_ONLY.has(n) || n in DETAILED, n).toBe(false);
     for (const n of NAME_ONLY) expect(n in DETAILED, n).toBe(false);
+    for (const n of TAUGHT) expect(SEARCH_ONLY.has(n) || NAME_ONLY.has(n) || n in DETAILED, n).toBe(false);
   });
   it("never sends a search-only component's name in the rules, where an agent would reach for it unindexed", () => {
     const rules = [mainInstructions("eager"), CODE_WORK_INSTRUCTIONS, ASK_INSTRUCTIONS, reportInstructions()].join("\n");

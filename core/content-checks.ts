@@ -35,6 +35,31 @@ import { normalizeDecisions } from "./decisions";
 import { readTheme } from "./themepreview";
 import { readContext } from "./context";
 import { normalizePairs } from "./compare";
+import { readAutomations } from "./automations";
+import { readCatchItems, readSince } from "./catchup";
+import { readInbox } from "./inbox";
+import { readPullRequests } from "./pullrequests";
+import { normalizeClaims } from "./claims";
+import { runHistory } from "./runhistory";
+import { distribution } from "./distribution";
+import { sourceProblems } from "./sources";
+import { normalizeTradeoffs } from "./tradeoffs";
+import { normalizeUsage } from "./usage-limits";
+import { normalizeMachines } from "./machines";
+import { normalizeLanes } from "./thread-timeline";
+import { commandProblems } from "./command";
+import { normalizeLog } from "./action-log";
+import { normalizeWork } from "./workgraph";
+import { normalizeSizes } from "./treemap";
+import { parseDiff } from "./diffreview";
+import { normalizeGraph } from "./gitgraph";
+import { readApi } from "./openapi";
+import { readEnv } from "./envcheck";
+import { readCrashes } from "./crashes";
+import { previewProblems } from "./preview";
+import { readFlow } from "./screenflow";
+import { readCurves } from "./motion";
+import { qrProblems } from "./qr";
 import { normalizeChapters, normalizeNotes, normalizeTranscript } from "./players";
 
 /** props are the evaluated props; text is what is written between a raw, text or markdown component's tags. */
@@ -53,6 +78,14 @@ const NOTICE = /^(showing |shows the first |stopped after |the trace has |stacks
 export const isNotice = (problem: string): boolean => NOTICE.test(problem);
 
 export const CONTENT_CHECKS: Record<string, ContentCheck> = {
+  WorkGraph: (props) => (props.tasks === undefined || isPendingValue(props.tasks) || (Array.isArray(props.tasks) && props.tasks.some(isPendingValue)) ? [] : normalizeWork(props.tasks, typeof props.unit === "string" ? props.unit : undefined).problems),
+  Treemap: when("sizes", (v) => normalizeSizes(v).problems),
+  DiffReview: (props, text) => {
+    const patch = props.patch !== undefined ? props.patch : text?.trim() ? text : undefined;
+    return typeof patch === "string" && patch.trim() ? parseDiff(patch).problems : [];
+  },
+  GitGraph: (props) => (props.commits === undefined || isPendingValue(props.commits) ? [] : normalizeGraph(props.commits, { base: typeof props.base === "string" ? props.base : undefined }).problems),
+  ApiExplorer: when("spec", (v) => readApi(v).problems),
   Quiz: when("questions", (v) => normalizeQuiz(v).problems),
   Flashcards: when("cards", (v) => normalizeCards(v).problems),
   Walkthrough: when("steps", (v) => normalizeSteps(v).problems),
@@ -124,5 +157,29 @@ export const CONTENT_CHECKS: Record<string, ContentCheck> = {
   CompareGrid: when("pairs", (v) => normalizePairs(v).problems),
   VideoPlayer: (props) => [...when("chapters", (v) => normalizeChapters(v).problems)(props), ...when("notes", (v) => normalizeNotes(v).problems)(props)],
   AudioPlayer: when("transcript", (v) => normalizeTranscript(v).problems),
+  UsageLimits: (props) => (ready(props, ["items"]) ? normalizeUsage(props.items).problems : []),
+  Machines: (props) => (ready(props, ["items"]) ? normalizeMachines(props.items).problems : []),
+  ThreadTimeline: (props) => (ready(props, ["items"]) ? normalizeLanes(props.items).problems : []),
+  Command: (props, text) => (text?.trim() ? commandProblems(text) : isPendingValue(props.command) ? [] : commandProblems(props.command)),
+  ActionLog: (props) => (ready(props, ["items"]) ? normalizeLog(props.items).problems : []),
   VideoCompare: when("notes", (v) => normalizeNotes(v).problems),
+  PullRequests: when("items", (v) => readPullRequests(v, Date.now()).problems),
+  CatchUp: (props) => {
+    if (isPendingValue(props.since) || isPendingValue(props.items)) return [];
+    const since = readSince(props.since, Date.now());
+    return [...(since.ok ? [] : [since.error]), ...readCatchItems(props.items, Date.now()).problems];
+  },
+  Inbox: when("items", (v) => readInbox(v, Date.now()).problems),
+  Automations: (props) => (props.items === undefined || isPendingValue(props.items) || isPendingValue(props.tz) ? [] : readAutomations(props.items, { now: Date.now(), tz: props.tz }).problems),
+  Claims: (props) => (ready(props, ["items"]) ? normalizeClaims(props.items).problems : []),
+  RunHistory: (props) => (ready(props, ["runs"]) ? runHistory(props.runs).problems : []),
+  Distribution: (props) => (ready(props, ["values", "series"]) ? distribution({ values: props.values, series: props.series, value: typeof props.value === "string" ? props.value : undefined, by: typeof props.by === "string" ? props.by : undefined }).problems : []),
+  Sources: (props, text) => (ready(props, ["items"]) ? sourceProblems(props.items, text) : []),
+  Tradeoffs: (props) => (ready(props, ["options"]) ? normalizeTradeoffs(props.options, props.recommend).problems : []),
+  EnvCheck: (props) => (isPendingValue(props.vars) || (props.vars && typeof props.vars === "object" && Object.values(props.vars).some(isPendingValue)) ? [] : readEnv(props.vars, props).problems),
+  Crashes: when("groups", (v) => readCrashes(v).problems),
+  AppPreview: (props) => ([props.url, props.remoteUrl].some(isPendingValue) ? [] : previewProblems(props)),
+  ScreenFlow: when("steps", (v) => readFlow(v).problems),
+  MotionCurve: when("curves", (v) => readCurves(v).problems),
+  QrCode: (props) => ([props.url, props.text].some(isPendingValue) ? [] : qrProblems(props)),
 };

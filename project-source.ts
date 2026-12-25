@@ -7,6 +7,7 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import {
   MAX_ENVIRONMENTS,
+  composeGraph,
   epochMs,
   failure,
   matchesPathFilter,
@@ -21,8 +22,11 @@ import {
   type EnvironmentInfo,
   type EnvironmentsResult,
   type FilePatch,
+  type GraphCheckout,
+  type GraphResult,
   type PatchResult,
   type ProjectFailure,
+  type PullRequestInfo,
   type PullRequestResult,
   type ThreadInfo,
   type ThreadRow,
@@ -57,6 +61,8 @@ const workspace = z.object({
       fileCount: z.number(),
       files: fileList,
       mergeBaseBranch: z.string(),
+      // The commit the branch left its base at.
+      baseRef: z.string().nullable().optional(),
       aheadCount: z.number(),
       behindCount: z.number(),
       commits: z.array(z.object({ sha: z.string(), shortSha: z.string(), subject: z.string(), authorName: z.string(), authoredAt: z.number() })),
@@ -126,6 +132,8 @@ const prRow = z.union([
 ]);
 const prOutput = z.record(z.string(), prRow);
 
+const branchesOutput = z.object({ branches: z.array(z.string()), branchesTruncated: z.boolean() });
+
 // ---------- helpers ----------
 
 const MAX_SUBTHREADS = 200;
@@ -192,6 +200,9 @@ export interface ProjectSource {
   pullRequest(threadId: string, opts?: { branch?: boolean }): Promise<PullRequestResult>;
   environments(threadId: string): Promise<EnvironmentsResult>;
   threads(threadId: string, ids: string[] | null): Promise<ThreadsResult>;
+  /** The pull requests of the project's worktrees, each once. */
+  worktreePullRequests(threadId: string): Promise<{ ok: true; pullRequests: PullRequestInfo[] } | ProjectFailure>;
+  graph(threadId: string): Promise<GraphResult>;
 }
 
 export function createProjectSource(bb: BbPluginApi, opts: { now?: () => number } = {}): ProjectSource {
@@ -470,5 +481,62 @@ export function createProjectSource(bb: BbPluginApi, opts: { now?: () => number 
         return failure("unavailable", `bb couldn't read the threads: ${message(cause)}`);
       }
     },
+
+    async worktreePullRequests(threadId) {
+      try {
+        const t = await thread(threadId);
+        if (!t.ok) return t;
+        const envs = (await projectEnvironments(t.thread.projectId)).filter((e) => e.isGitRepo && e.status !== "destroyed" && e.lifecycle.phase === "active").sort((a, b) => b.updatedAt - a.updatedAt);
+        const rows = Object.values(await pullRequests(envs.slice(0, MAX_ENVIRONMENTS).map((e) => e.id)));
+        // Two worktrees on one branch share its pull request.
+        const byUrl = new Map<string, PullRequestInfo>();
+        for (const r of rows) if (r.outcome === "available") byUrl.set(r.pullRequest.url, pullRequestInfo(r.pullRequest));
+        return { ok: true, pullRequests: [...byUrl.values()] };
+      } catch (cause) {
+        return failure("unavailable", `bb couldn't read the pull requests: ${message(cause)}`);
+      }
+    },
+    async graph(threadId) {
+      try {
+        const own = await environmentOf(threadId);
+        if (!own.ok) return own;
+        // Every checked-out branch of the project: bb's git status lists each one's commits since it
+        // left the base. Branches without a checkout are known by name only.
+        const envs = (await projectEnvironments(own.projectId)).filter((e) => e.status !== "destroyed" && e.lifecycle.phase === "active" && e.isGitRepo);
+        const newest = envs.filter((e) => e.id !== own.environmentId).sort((a, b) => b.updatedAt - a.updatedAt);
+        const ids = [own.environmentId, ...newest.map((e) => e.id)].slice(0, MAX_GRAPH_BRANCHES);
+        const [rows, names] = await Promise.all([
+          status(ids),
+          sdk.plugins.callRpc({ pluginId: "bb--git", method: "branches", input: { environmentId: own.environmentId, limit: MAX_BRANCH_NAMES }, outputSchema: branchesOutput }).catch(() => null),
+        ]);
+        const mine = rows[own.environmentId];
+        if (!mine) return failure("unavailable", "bb returned no git status for this environment");
+        if (mine.outcome !== "available") return gitProblem(mine);
+        const checkouts = ids.flatMap((id) => {
+          const r = rows[id];
+          return r?.outcome === "available" ? [graphCheckout(r.workspace, id === own.environmentId)] : [];
+        });
+        return { ok: true, environmentId: own.environmentId, ...composeGraph(baseName(mine.workspace), checkouts, names ? { names: names.branches, more: names.branchesTruncated } : null) };
+      } catch (cause) {
+        return failure("unavailable", `bb couldn't read the branches: ${message(cause)}`);
+      }
+    },
+  };
+}
+
+/** Branches bb:graph reads in one go, this thread's first, then the most recently used. */
+const MAX_GRAPH_BRANCHES = 40;
+const MAX_BRANCH_NAMES = 200;
+
+function graphCheckout(ws: Workspace, current: boolean): GraphCheckout {
+  const m = ws.mergeBase;
+  return {
+    branch: branchOf(ws),
+    current,
+    head: ws.checkout.kind === "branch" || ws.checkout.kind === "detached" ? ws.checkout.headSha : null,
+    fork: m?.baseRef ?? null,
+    ahead: m?.aheadCount ?? null,
+    behind: m?.behindCount ?? null,
+    commits: (m?.commits ?? []).map((c) => ({ sha: c.sha, subject: c.subject, author: c.authorName, at: epochMs(c.authoredAt) })),
   };
 }

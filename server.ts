@@ -16,6 +16,7 @@ import { createChecks } from "./server/checks";
 import { createPins } from "./server/pins";
 import { createCards } from "./server/cards";
 import { serveChunks } from "./server/chunks";
+import { createPreview } from "./server/preview";
 import { registerRpc } from "./server/rpc";
 import { registerTools, type Rollout } from "./server/tools";
 import { workersOf } from "./server/reach";
@@ -102,7 +103,7 @@ export default async function plugin(bb: BbPluginApi) {
   const web = createWebSource({ db, enabled: () => webLookups });
 
   const strip = createStrip({ bb, files, enabled: () => mediaStrip });
-  registerRpc(bb, { files, state, project, bbData, web, webLookups: () => webLookups, strip });
+  registerRpc(bb, { files, state, project, bbData, web, webLookups: () => webLookups, strip, preview: createPreview({ bb, files }) });
   // Iris's file viewers are offered under "Open with"; bb's own preview stays each file's default.
   void keepBbPreviewDefault(bb).catch((cause) => bb.log.warn(`Iris couldn't check the file opener picks: ${cause instanceof Error ? cause.message : String(cause)}`));
 

@@ -38,6 +38,8 @@ export interface BlockProps {
   submit?: (value: unknown) => void;
   /** Hide the toolbar (gallery thumbnails, the panel itself). */
   bare?: boolean;
+  /** The markup was read from a file, not written in the reply. */
+  fromFile?: boolean;
   /** Shown in the toolbar's source view. */
   language?: string;
 }
@@ -278,10 +280,10 @@ const BlockBody = memo(function BlockBody(props: BlockProps) {
   const openImage = useCallback((im: Parameters<typeof viewImage>[0], own?: Parameters<typeof viewImage>[1]) => viewImage(written([im])[0], own && written(own)), [viewImage, written]);
   const drawnImage = useCallback((d: Parameters<typeof drawn>[0]) => drawn({ el: d.el, image: () => written([d.image()])[0] }), [drawn, written]);
   const env = useMemo<IrisEnv>(
-    () => ({ runtime, palette, mode, threadId, source, streaming, submit: props.submit, viewImage: openImage, drawnImage, ...actions }),
+    () => ({ runtime, palette, mode, threadId, source, streaming, fromFile: props.fromFile, submit: props.submit, viewImage: openImage, drawnImage, ...actions }),
     // runtime.version keeps consumers fresh after state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [runtime, palette, mode, threadId, source, streaming, props.submit, actions, openImage, drawnImage, version],
+    [runtime, palette, mode, threadId, source, streaming, props.fromFile, props.submit, actions, openImage, drawnImage, version],
   );
 
   // Drag surfaces (dividers, maps, drawing, boards) mark themselves data-iris-drag. Their touches

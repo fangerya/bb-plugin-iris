@@ -99,7 +99,9 @@ export function createFiles(bb: BbPluginApi) {
   const peers = new TtlCache<string | null>(2000);
   const leases = new Lru<string, { at: number; lease: Promise<{ baseUrl: string; expiresAtMs: number }> }>(500);
 
-  function threadRoots(threadId: string): Promise<ThreadRoots> {
+  /** fresh: asked from bb now, for a caller that acts on the answer. */
+  function threadRoots(threadId: string, fresh = false): Promise<ThreadRoots> {
+    if (fresh) roots.delete(threadId);
     return roots.get(threadId, ROOTS_TTL_MS, async () => {
       const [thread, storage] = await Promise.all([bb.sdk.threads.get({ threadId, include: "environment" }), bb.sdk.threads.storageLocation({ threadId }).catch(() => null)]);
       const env = "environment" in thread ? (thread.environment as { id?: string; path?: string; hostId?: string } | null) : null;

@@ -24,9 +24,9 @@ export interface Layout {
   height: number;
 }
 
-export function layered(nodes: LayoutNode[], edges: LayoutEdge[], direction: "LR" | "TB" | "RL" | "BT"): Layout {
+export function layered(nodes: LayoutNode[], edges: LayoutEdge[], direction: "LR" | "TB" | "RL" | "BT", gaps: { node?: number; rank?: number; margin?: number } = {}): Layout {
   const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: direction, nodesep: 28, ranksep: 56, edgesep: 14, marginx: 12, marginy: 12 });
+  g.setGraph({ rankdir: direction, nodesep: gaps.node ?? 28, ranksep: gaps.rank ?? 56, edgesep: 14, marginx: gaps.margin ?? 12, marginy: gaps.margin ?? 12 });
   g.setDefaultEdgeLabel(() => ({}));
   for (const n of nodes) g.setNode(n.id, { width: n.width, height: n.height });
   edges.forEach((e, k) => {

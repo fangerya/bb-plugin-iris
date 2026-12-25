@@ -48,9 +48,9 @@ export const rpcContract = defineRpcContract({
     input: z.object({ threadId, messageId: z.string().min(1).max(200), seq: z.number().int().min(0) }),
     output: z.custom<MessageMediaResult>(),
   },
-  /** Where a thread's files live, so links can open them. */
+  /** Where a thread's files live, so links can open them. fresh asks bb again instead of using the last minute's answer. */
   thread_info: {
-    input: z.object({ threadId }),
+    input: z.object({ threadId, fresh: z.boolean().optional() }),
     output: z.object({
       environmentId: z.string().nullable(),
       hostId: z.string().nullable(),
@@ -108,6 +108,14 @@ export const rpcContract = defineRpcContract({
   photo_search: {
     input: z.object({ query: z.string().min(1).max(200), width: z.number().int().min(100).max(2000).optional() }),
     output: z.custom<PhotoResult>(),
+  },
+  /**
+   * AppPreview, about one address: is the thread's machine this one, is it bb itself and, with
+   * load (the person asked for the page), does something on this machine answer and allow framing.
+   */
+  preview_look: {
+    input: z.object({ threadId, url: z.string().min(1).max(2100), page: z.string().max(300), load: z.boolean() }),
+    output: z.object({ sameMachine: z.boolean().nullable(), own: z.boolean(), answers: z.boolean().nullable(), frames: z.boolean().nullable() }),
   },
 });
 

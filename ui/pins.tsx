@@ -69,7 +69,7 @@ function PinnedCard({ threadId, pin }: { threadId: string; pin: Pin }) {
         </button>
       </div>
       {source ? (
-        <IrisBlock key={stateKey} source={source} streaming={false} threadId={threadId} mode="panel" stateKey={stateKey} bare />
+        <IrisBlock key={stateKey} source={source} streaming={false} threadId={threadId} mode="panel" stateKey={stateKey} fromFile={Boolean(pin.file)} bare />
       ) : (
         <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{error ? `Couldn't read ${pin.file}: ${error}` : "Loading the pinned card"}</div>
       )}

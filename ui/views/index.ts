@@ -22,6 +22,11 @@ import { DocReviewView, MarkUpView, ProposalsView, RankView, ScreensView, Varian
 import { AgentTraceView, ContextMeterView, EvalReportView, ToolCallView } from "./lazy";
 import { BisectView, BlastRadiusView, FlamegraphView, SchemaDiffView, TestHistoryView } from "./lazy";
 import { DecisionLogView, ThemePreviewView } from "./lazy";
+import { AutomationsView, CatchUpView, InboxView, PullRequestsView } from "./lazy";
+import { ActionLogView, CommandView, MachinesView, ThreadTimelineView, UsageLimitsView } from "./lazy";
+import { ClaimsView, DistributionView, RunHistoryView, SourcesView, TradeoffsView } from "./lazy";
+import { ApiExplorerView, DiffReviewView, GitGraphView, TreemapView, WorkGraphView } from "./lazy";
+import { AppPreviewView, CrashesView, EnvCheckView, MotionCurveView, QrCodeView, ScreenFlowView } from "./lazy";
 
 export const VIEWS: Record<string, View> = {
   Card: CardView, Stack: StackView, Row: RowView, Grid: GridView, Tabs: TabsView, Tab: TabView, Details: DetailsView, Divider: DividerView,
@@ -53,4 +58,9 @@ export const VIEWS: Record<string, View> = {
   EvalReport: EvalReportView, AgentTrace: AgentTraceView, ContextMeter: ContextMeterView, ToolCall: ToolCallView,
   TestHistory: TestHistoryView, Flamegraph: FlamegraphView, Bisect: BisectView, BlastRadius: BlastRadiusView, SchemaDiff: SchemaDiffView,
   DecisionLog: DecisionLogView, ThemePreview: ThemePreviewView,
+  PullRequests: PullRequestsView, CatchUp: CatchUpView, Inbox: InboxView, Automations: AutomationsView,
+  UsageLimits: UsageLimitsView, Machines: MachinesView, ThreadTimeline: ThreadTimelineView, Command: CommandView, ActionLog: ActionLogView,
+  Claims: ClaimsView, RunHistory: RunHistoryView, Distribution: DistributionView, Sources: SourcesView, Tradeoffs: TradeoffsView,
+  WorkGraph: WorkGraphView, Treemap: TreemapView, DiffReview: DiffReviewView, GitGraph: GitGraphView, ApiExplorer: ApiExplorerView,
+  EnvCheck: EnvCheckView, Crashes: CrashesView, AppPreview: AppPreviewView, ScreenFlow: ScreenFlowView, MotionCurve: MotionCurveView, QrCode: QrCodeView,
 };
