@@ -18,6 +18,8 @@ export const PAGES = [
 
 export function Nav({ page, theme, setTheme, open }: { page: Route["page"]; theme: ThemeName; setTheme: (t: ThemeName) => void; open: (o: Overlay) => void }) {
   const home = page === "home";
+  // The playground uses the whole window, and so does its bar; every other page sits in the front page's column.
+  const wide = page === "play";
   // The theme button is in place from the first paint and stays the same element, so it keeps the focus. The menu
   // takes its place when it is asked for.
   const [asked, setAsked] = useState(false);
@@ -31,9 +33,9 @@ export function Nav({ page, theme, setTheme, open }: { page: Route["page"]; them
     </button>
   );
   return (
-    <header className="nav" data-wide={home ? undefined : ""}>
-      <div className={home ? "wrap nav-row" : "nav-row nav-row-wide"}>
-        <a href="#/" className={home ? "nav-brand inset-l" : "nav-brand"} aria-label="Iris, home">
+    <header className="nav" data-wide={wide ? "" : undefined}>
+      <div className={wide ? "nav-row nav-row-wide" : "wrap nav-row"}>
+        <a href="#/" className={wide ? "nav-brand" : "nav-brand inset-l"} aria-label="Iris, home">
           <Mark size={22} />
           <span>Iris</span>
         </a>
@@ -46,7 +48,7 @@ export function Nav({ page, theme, setTheme, open }: { page: Route["page"]; them
           <a href={REPO}>GitHub</a>
           <a href="https://getbb.app">bb</a>
         </nav>
-        <div className={home ? "nav-end inset-r" : "nav-end"}>
+        <div className={wide ? "nav-end" : "nav-end inset-r"}>
           <button type="button" className="nav-search" onClick={() => open("palette")} aria-label="Search components, pages and actions" aria-keyshortcuts="Meta+K Control+K">
             <Search size={14} aria-hidden="true" />
             <span>Search</span>
@@ -61,11 +63,11 @@ export function Nav({ page, theme, setTheme, open }: { page: Route["page"]; them
           ) : (
             themeButton
           )}
-          {home ? null : (
+          {wide ? (
             <a href={REPO} className="btn btn-ghost btn-icon nav-github" aria-label="Iris on GitHub">
               <GitHubMark />
             </a>
-          )}
+          ) : null}
           <button type="button" className="btn btn-primary nav-install" onClick={() => void copyInstall()}>
             Install
           </button>

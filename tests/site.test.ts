@@ -6,7 +6,7 @@ import { firstSentence } from "../scripts/readme-atlas";
 import { CATALOG } from "../core/catalog";
 import { KIT } from "../core/react-kit";
 import { check } from "../core/check";
-import { ENTRIES, FAMILIES, OPENING, findEntry, firstSentence as opening, matches } from "../site/docs/entries";
+import { ENTRIES, FAMILIES, FAMILY_LINES, OPENING, findEntry, firstSentence as opening, matches } from "../site/docs/entries";
 import { GALLERY, PHONE_TABLE, PORTABLE, STRIP_REPLY, THEMED_CHART, themed } from "../site/landing/fragments";
 import { followSurface, parseRoute, placeOf, routeTitle, shareLink, SITE_TITLE, stepIndex, surfaceId } from "../site/route";
 import { drawnThrough, lineAt, NO_PREVIEW, previewStep, type Preview, type PreviewEvent } from "../site/preview";
@@ -96,6 +96,7 @@ describe("site components browser", () => {
 
 describe("site index opening", () => {
   it("opens on eight components that exist, each once and each with an example to draw", () => {
+    expect(Object.keys(FAMILY_LINES).sort()).toEqual(FAMILIES.map((f) => f.name).sort());
     expect(OPENING).toHaveLength(8);
     expect(new Set(OPENING.map((e) => e.id)).size).toBe(8);
     for (const e of OPENING) {

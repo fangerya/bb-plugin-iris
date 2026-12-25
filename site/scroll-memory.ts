@@ -172,6 +172,17 @@ export function arrivedByHistory(): boolean {
   return byHistory;
 }
 
+/** Keeps the browser from restoring too. Asked again for every entry: Safari starts each new one on "auto", and its own restoring would then race this. */
+function takeOver() {
+  if ("scrollRestoration" in history && history.scrollRestoration !== "manual") history.scrollRestoration = "manual";
+}
+
+/** An address change, heard here before the router draws the next page: the position is still the old page's. */
+function onAddress() {
+  note();
+  takeOver();
+}
+
 /** Starts keeping positions. Once, before the first render. */
 export function startScrollMemory() {
   if (started || typeof window === "undefined") return;
@@ -181,11 +192,10 @@ export function startScrollMemory() {
   } catch {
     saved = {};
   }
-  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  takeOver();
   addEventListener("scroll", note, { passive: true });
-  // An address change is heard here before the router draws the next page: the position is still the old page's.
-  addEventListener("popstate", note);
-  addEventListener("hashchange", note);
+  addEventListener("popstate", onAddress);
+  addEventListener("hashchange", onAddress);
   addEventListener("pagehide", persist);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") persist();

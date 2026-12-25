@@ -1,22 +1,26 @@
-// The components browser: a family list with search on the left; on the right either the index
-// (every component as a live thumbnail, by family) or one component's page with its live example,
-// its code and every prop. The plugin has its own gallery (ui/gallery.tsx); this one is the site's.
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, Menu, Monitor, RotateCcw, Search, Smartphone, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// The components browser, laid out like the front page: one centered column, two-tone headings, and
+// live examples in frames split by hairlines. The index opens on eight cards that show the range and
+// goes on family by family; a component's page has its live example, its code and every prop. Both
+// share the family list on the left. The plugin has its own gallery (ui/gallery.tsx); this one is the site's.
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronRight, Copy, Menu, Monitor, RotateCcw, Search, Smartphone, X } from "lucide-react";
+import { type ReactNode, type RefObject, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppFrame } from "../../ui/app-frame";
 import { type ChunkName, loadChunk } from "../../ui/chunks";
 import { CodeView } from "../editor";
+import { STRIP_SAMPLE } from "../examples";
+import { Footer } from "../landing/install";
 import { useCard } from "../live";
-import { copyText, playLink } from "../share";
+import { copyText, encode, playLink } from "../share";
 import { swap } from "../swap";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, useCloseAbove } from "../ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
-import { ENTRIES, FAMILIES, OPENING, REACT_FAMILY, findEntry, firstSentence, matches, type Entry } from "./entries";
+import { ENTRIES, FAMILIES, FAMILY_LINES, OPENING, REACT_FAMILY, findEntry, firstSentence, matches, type Entry } from "./entries";
 import { arrivedByHistory } from "../scroll-memory";
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const familyId = (name: string) => `family-${slug(name)}`;
+const familyLink = (name: string) => `#/components/family-${encodeURIComponent(name)}`;
+const inList = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 const IRIS_COUNT = ENTRIES.filter((e) => e.kind === "iris").length;
 const KIT_COUNT = ENTRIES.length - IRIS_COUNT;
 
@@ -35,62 +39,133 @@ function Example({ entry, bare }: { entry: Entry; bare?: boolean }) {
   return Card ? <Card source={entry.example} bare={bare} /> : <div className="docs-wait" aria-hidden="true" />;
 }
 
+/** The entries a query finds, those it names first. */
+function search(query: string): Entry[] {
+  const q = query.trim().toLowerCase();
+  const named = (e: Entry) => (e.name.toLowerCase().startsWith(q) ? 0 : e.name.toLowerCase().includes(q) ? 1 : 2);
+  return ENTRIES.filter((e) => matches(e, q)).sort((a, b) => named(a) - named(b));
+}
+
+/**
+ * The search of the page on screen, kept in its history entry: Back returns to the results, not to the
+ * full index at the place the results were scrolled to.
+ */
+const QUERY_KEY = "irisSearch";
+function savedQuery(): string {
+  if (typeof window === "undefined") return "";
+  const state: unknown = history.state;
+  const q = state !== null && typeof state === "object" ? (state as Record<string, unknown>)[QUERY_KEY] : null;
+  return typeof q === "string" ? q : "";
+}
+function saveQuery(query: string) {
+  if (savedQuery() !== query) history.replaceState({ ...(history.state as object | null), [QUERY_KEY]: query }, "");
+}
+
+function SearchField({ query, setQuery, onGo, fieldRef, large }: { query: string; setQuery: (q: string) => void; /** After Enter opened the best match. */ onGo?: (query: string) => void; fieldRef?: RefObject<HTMLInputElement | null>; large?: boolean }) {
+  return (
+    <div className="docs-search" data-large={large ? "" : undefined}>
+      <Search size={large ? 16 : 14} aria-hidden="true" />
+      <input
+        ref={fieldRef}
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Enter" && query.trim()) {
+            // Searched here and now: the list on screen may still be catching up with fast typing.
+            const first = search(query)[0];
+            if (!first) return;
+            onGo?.(query);
+            location.hash = `#/components/${first.id}`;
+          } else if (e.key === "Escape" && query) {
+            e.preventDefault();
+            setQuery("");
+          }
+        }}
+        placeholder={large ? "Search by name, or by what it shows" : "Search components"}
+        aria-label="Search components"
+        aria-keyshortcuts="/"
+        autoComplete="off"
+        spellCheck={false}
+      />
+      {query ? null : (
+        <kbd className="kbd keys-only" aria-hidden="true">
+          /
+        </kbd>
+      )}
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ the family list
 
-function Sidebar({ current, index, onGo, searchRef }: { current: Entry | null; /** The index is the page on screen. */ index: boolean; onGo?: () => void; searchRef?: React.RefObject<HTMLInputElement | null> }) {
+/** The family the index is scrolled to: the last one whose heading has passed under the nav. */
+function useFamilyInView(on: boolean): string | null {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!on || typeof IntersectionObserver === "undefined") return setName(null);
+    const sections = [...document.querySelectorAll<HTMLElement>("[data-family]")];
+    const seen = new Set<Element>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+        const at = sections.find((el) => seen.has(el));
+        if (at) setName(at.dataset.family ?? null);
+        else if (sections[0] && sections[0].getBoundingClientRect().top > 0) setName(null);
+      },
+      { rootMargin: "-120px 0px -72% 0px" },
+    );
+    for (const el of sections) io.observe(el);
+    return () => io.disconnect();
+  }, [on]);
+  return name;
+}
+
+function FamilyList({ current, index, family = null, spy, onGo, fieldRef, find }: { current: Entry | null; /** The index is the page on screen. */ index: boolean; /** The family its address names. */ family?: string | null; /** Follows the index as it scrolls. */ spy?: boolean; onGo?: () => void; fieldRef?: RefObject<HTMLInputElement | null>; /** Carries its own search field. */ find?: boolean }) {
   const [query, setQuery] = useState("");
   const q = query.trim();
-  const found = useMemo(() => (q ? ENTRIES.filter((e) => matches(e, q)) : []), [q]);
+  const found = useMemo(() => (q ? search(q) : []), [q]);
+  const inView = useFamilyInView(Boolean(spy));
+  const here = current?.family ?? (spy ? inView : family);
+  // The current component's family stands open; any other opens beside its count. Going to another family
+  // opens that one too and closes none, so no row moves under the pointer.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(current ? [current.family] : []));
+  const [was, setWas] = useState(current?.family);
+  if (current?.family !== was) {
+    setWas(current?.family);
+    if (current && !open.has(current.family)) setOpen(new Set([...open, current.family]));
+  }
+  const toggle = (name: string) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (!next.delete(name)) next.add(name);
+      return next;
+    });
   const active = useRef<HTMLAnchorElement | null>(null);
   // The current page is in view in the list, however it was reached. Only the list scrolls, and only when
   // the page's own link isn't in it already, so a click in the list doesn't move it.
   useLayoutEffect(() => {
     const link = active.current;
     const list = link?.closest(".docs-nav");
-    if (!link || !list || !current) return;
+    if (!link || !list) return;
     const at = link.getBoundingClientRect();
     const box = list.getBoundingClientRect();
-    if (at.top < box.top || at.bottom > box.bottom) list.scrollTop += at.top - box.top - (box.height - at.height) / 2;
-  }, [current]);
+    // The list fades out over its padding: a link in there is as good as out of view.
+    const { paddingTop, paddingBottom } = getComputedStyle(list);
+    if (at.top < box.top + parseFloat(paddingTop) || at.bottom > box.bottom - parseFloat(paddingBottom)) list.scrollTop += at.top - box.top - (box.height - at.height) / 2;
+  }, [current, here]);
   return (
     <>
-      <div className="docs-search">
-        <Search size={14} aria-hidden="true" />
-        <input
-          ref={searchRef}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && found[0]) {
-              location.hash = `#/components/${found[0].id}`;
-              setQuery("");
-              onGo?.();
-            } else if (e.key === "Escape" && query) {
-              e.preventDefault();
-              setQuery("");
-            }
-          }}
-          placeholder="Search components"
-          aria-label="Search components"
-          aria-keyshortcuts="/"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        {query ? null : (
-          <kbd className="kbd keys-only" aria-hidden="true">
-            /
-          </kbd>
-        )}
-      </div>
-      <nav className="docs-nav" aria-label="Components">
+      {find ? <SearchField query={query} setQuery={setQuery} onGo={() => { setQuery(""); onGo?.(); }} fieldRef={fieldRef} /> : null}
+      <nav className="docs-nav" aria-label="Component families">
         {q ? (
           found.length ? (
             <ul>
               {found.map((e) => (
                 <li key={e.id}>
                   <a href={`#/components/${e.id}`} data-entry={e.id} aria-current={current?.id === e.id ? "page" : undefined} onClick={onGo}>
-                    <span className="mono">{e.name}</span>
+                    {e.name}
                     <span className="docs-nav-hint">{e.family}</span>
                   </a>
                 </li>
@@ -100,34 +175,38 @@ function Sidebar({ current, index, onGo, searchRef }: { current: Entry | null; /
             <p className="docs-nav-none">No component matches "{q.slice(0, 40)}".</p>
           )
         ) : (
-          <>
-            <ul>
-              <li>
-                <a href="#/components" aria-current={index ? "page" : undefined} onClick={onGo}>
-                  All components
-                  <span className="docs-nav-hint">{IRIS_COUNT}</span>
-                </a>
-              </li>
-            </ul>
+          <ul>
+            <li>
+              <a href="#/components" aria-current={index && !here ? "page" : undefined} onClick={onGo}>
+                All components
+                <span className="docs-nav-hint">{IRIS_COUNT}</span>
+              </a>
+            </li>
             {FAMILIES.map((f) => (
-              <section key={f.name} aria-labelledby={`nav-${familyId(f.name)}`}>
-                <h2 id={`nav-${familyId(f.name)}`}>
-                  <a href={`#/components/family-${encodeURIComponent(f.name)}`} onClick={onGo}>
+              <li key={f.name} data-open={open.has(f.name) ? "" : undefined}>
+                <div className="docs-nav-family">
+                  <a ref={!current && here === f.name ? active : undefined} href={familyLink(f.name)} aria-current={!current && here === f.name ? "location" : undefined} data-here={here === f.name ? "" : undefined} onClick={onGo}>
                     {f.name}
                   </a>
-                </h2>
-                <ul>
-                  {f.entries.map((e) => (
-                    <li key={e.id}>
-                      <a ref={current?.id === e.id ? active : undefined} href={`#/components/${e.id}`} data-entry={e.id} aria-current={current?.id === e.id ? "page" : undefined} className="mono" onClick={onGo}>
-                        {e.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+                  <button type="button" aria-expanded={open.has(f.name)} aria-label={`${f.name}: ${f.entries.length} ${f.entries.length === 1 ? "component" : "components"}`} onClick={() => toggle(f.name)}>
+                    {f.entries.length}
+                    <ChevronRight size={12} aria-hidden="true" />
+                  </button>
+                </div>
+                {open.has(f.name) ? (
+                  <ul>
+                    {f.entries.map((e) => (
+                      <li key={e.id}>
+                        <a ref={current?.id === e.id ? active : undefined} href={`#/components/${e.id}`} data-entry={e.id} aria-current={current?.id === e.id ? "page" : undefined} onClick={onGo}>
+                          {e.name}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
             ))}
-          </>
+          </ul>
         )}
       </nav>
     </>
@@ -137,13 +216,16 @@ function Sidebar({ current, index, onGo, searchRef }: { current: Entry | null; /
 // ------------------------------------------------------------------ the index
 
 /**
- * The widths a tile's example may be laid out at, in px. It is drawn at the narrowest one at which, scaled to the
- * tile's own width, it fits the tile's height: a two-line example stays near full size and fills its tile, a tall
+ * The widths a cell's example may be laid out at, in px. It is drawn at the narrowest one at which, scaled to the
+ * cell's own width, it fits the cell's height: a two-line example stays near full size and fills its cell, a tall
  * card is laid out wider and so drawn smaller.
  */
 const LAYOUTS = [240, 280, 330, 390, 460, 560, 680, 820];
 
-/** A tile's picture: the component's own example, fitted to the tile, not interactive, alive only near the screen. */
+/** The widest an example is drawn in a cell, in px; a cell wider than that centers it. */
+const WIDEST = 640;
+
+/** A cell's picture: the component's own example, fitted to the tile, not interactive, alive only near the screen. */
 function Thumb({ entry }: { entry: Entry }) {
   const art = useRef<HTMLDivElement | null>(null);
   const inner = useRef<HTMLDivElement | null>(null);
@@ -163,7 +245,7 @@ function Thumb({ entry }: { entry: Entry }) {
     if (!near || !box || !el || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const style = getComputedStyle(box);
-      const w = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const w = Math.min(WIDEST, box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
       const room = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       const h = el.offsetHeight;
       setFit((f) => {
@@ -174,9 +256,9 @@ function Thumb({ entry }: { entry: Entry }) {
         const shrank = !resized && f.at === f.step && f.step > first && h < f.h * 0.7 && f.again < 2;
         let step = resized || shrank ? first : f.step;
         // Too tall at this width: one wider. Only ever wider between fresh starts, so it settles. And never below
-        // 45% of its size: past that it is cropped, which reads better than a speck.
+        // 60% of its size: past that it runs off the foot of the cell, which reads better than small print.
         // (h was measured at the layout in use, f.step: it says nothing about another one.)
-        if (step === f.step && h * (w / LAYOUTS[step]) > room + 1 && step < LAYOUTS.length - 1 && LAYOUTS[step + 1] <= w / 0.45) step++;
+        if (step === f.step && h * (w / LAYOUTS[step]) > room + 1 && step < LAYOUTS.length - 1 && LAYOUTS[step + 1] <= w / 0.6) step++;
         const again = resized ? 0 : f.again + (shrank ? 1 : 0);
         return f.w === w && f.room === room && f.step === step && f.h === h && f.at === f.step ? f : { w, room, step, h, at: f.step, again };
       });
@@ -198,7 +280,7 @@ function Thumb({ entry }: { entry: Entry }) {
   return (
     <div ref={art} className="idx-art" aria-hidden="true" inert>
       {near ? (
-        <div className="idx-fit" data-shown={shown ? "" : undefined} style={{ height: fit.w ? Math.ceil(fit.h * scale) : undefined, visibility: shown ? undefined : "hidden" }}>
+        <div className="idx-fit" data-shown={shown ? "" : undefined} style={{ width: fit.w || undefined, height: fit.w ? Math.ceil(fit.h * scale) : undefined, visibility: shown ? undefined : "hidden" }}>
           <div ref={inner} className="idx-scale" data-iris-stage="" style={{ width: layout, transform: `scale(${scale})` }}>
             <Example entry={entry} bare />
           </div>
@@ -208,64 +290,128 @@ function Thumb({ entry }: { entry: Entry }) {
   );
 }
 
-function Tile({ entry }: { entry: Entry }) {
+/** One component in a frame: its name and what it is, then the example itself. */
+function Cell({ entry }: { entry: Entry }) {
   return (
-    <a className="idx-tile" href={`#/components/${entry.id}`}>
-      <Thumb entry={entry} />
-      <span className="idx-meta">
-        <span className="idx-name mono">{entry.name}</span>
-        <span className="idx-sum">{firstSentence(entry.summary)}</span>
-      </span>
-    </a>
+    <li className="ix-cell">
+      <a href={`#/components/${entry.id}`}>
+        <span className="cap">
+          <b>{entry.name}.</b> {firstSentence(entry.summary).replace(/[.\s]+$/, "")}.
+        </span>
+        <Thumb entry={entry} />
+      </a>
+    </li>
   );
 }
 
-function Index({ family }: { family: string | null }) {
+function Cells({ entries, opening }: { entries: Entry[]; opening?: boolean }) {
+  return (
+    <ul className="frame ix-frame" data-opening={opening ? "" : undefined}>
+      {entries.map((e) => (
+        <Cell key={e.id} entry={e} />
+      ))}
+    </ul>
+  );
+}
+
+function IndexHero({ query, setQuery, fieldRef }: { query: string; setQuery: (q: string) => void; fieldRef: RefObject<HTMLInputElement | null> }) {
+  return (
+    <header className="ix-hero">
+      <div className="wrap">
+        <div className="inset">
+          <h1>
+            {IRIS_COUNT} components. <span>Each with a live example, its code and every prop.</span>
+          </h1>
+          <p className="hero-lead">
+            They come in {FAMILIES.length - 1} families, drawn here by the renderer bb uses. The React kit adds {KIT_COUNT} parts for apps with logic of their own.
+          </p>
+          <SearchField query={query} setQuery={setQuery} onGo={saveQuery} fieldRef={fieldRef} large />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Index({ family, again, list, fieldRef }: { family: string | null; /** Goes up when a link to the page on screen is followed. */ again: number; list: ReactNode; fieldRef: RefObject<HTMLInputElement | null> }) {
+  const [query, setQuery] = useState(savedQuery);
+  // Another address, or the same one asked for again: its own search, which for a new visit is none.
+  const [at, setAt] = useState({ family, again });
+  if (at.family !== family || at.again !== again) {
+    setAt({ family, again });
+    setQuery(at.again !== again ? "" : savedQuery());
+  }
   useEffect(() => {
-    if (!family) return;
+    // Not on every key: Safari allows 100 changes to the history in 30 seconds.
+    const timer = setTimeout(() => saveQuery(query), query ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const q = useDeferredValue(query.trim());
+  const found = useMemo(() => (q ? search(q) : []), [q]);
+  // Opens at the family the address names, once the families are what is drawn (a search may be giving way to them).
+  const opened = useRef({ family: null as string | null, again });
+  const searching = Boolean(q || query.trim());
+  useEffect(() => {
+    const asked = opened.current.again !== again;
+    if (searching || (opened.current.family === family && !asked)) return;
+    opened.current = { family, again };
+    if (!family) {
+      if (asked) window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
     const el = document.getElementById(familyId(family));
     // Back, Forward and a reload return to where the page was; only a new visit opens at the family.
-    if (!arrivedByHistory()) el?.scrollIntoView({ block: "start" });
+    if (asked || !arrivedByHistory()) el?.scrollIntoView({ block: "start" });
     el?.focus({ preventScroll: true });
-  }, [family]);
+  }, [family, again, searching]);
   return (
-    <div className="idx">
-      <header className="doc-head">
-        <h1>Components</h1>
-        <p className="doc-lead">
-          {IRIS_COUNT} components in {FAMILIES.length - 1} families, and the {KIT_COUNT} parts of the React kit. Each page has a live example, its code and every prop.{" "}
-          <span className="keys-only">
-            Press <kbd className="kbd">/</kbd> to search, or <kbd className="kbd">⌘K</kbd> from anywhere.
-          </span>
-        </p>
-      </header>
-      <section className="idx-family idx-first" aria-labelledby="idx-first-title">
-        <h2 id="idx-first-title">Start with these</h2>
-        <p className="idx-note">Eight cards that show the range. Every component follows, family by family.</p>
-        <ul className="idx-top">
-          {OPENING.map((e) => (
-            <li key={e.id}>
-              <Tile entry={e} />
-            </li>
-          ))}
-        </ul>
-      </section>
-      {FAMILIES.map((f) => (
-        <section key={f.name} className="idx-family" aria-labelledby={familyId(f.name)}>
-          <h2 id={familyId(f.name)} tabIndex={-1}>
-            {f.name} <span>{f.entries.length}</span>
+    <>
+      <IndexHero query={query} setQuery={setQuery} fieldRef={fieldRef} />
+      <p className="sr" role="status">
+        {q ? (found.length ? `${found.length} ${found.length === 1 ? "match" : "matches"} for "${q.slice(0, 40)}"` : `No match for "${q.slice(0, 40)}"`) : ""}
+      </p>
+      {q ? (
+        <section className="wrap ix-found" aria-labelledby="ix-found-title">
+          <h2 id="ix-found-title" className="inset">
+            {found.length ? `${found.length} ${found.length === 1 ? "match" : "matches"}` : "No match"} <span>for "{q.slice(0, 40)}"</span>
           </h2>
-          {f.name === REACT_FAMILY ? <p className="idx-note">The parts an agent imports in an <code className="mono">```iris-react</code> block, which runs in a sandboxed frame.</p> : null}
-          <ul className="idx-grid">
-            {f.entries.map((e) => (
-              <li key={e.id}>
-                <Tile entry={e} />
-              </li>
-            ))}
-          </ul>
+          {found.length ? (
+            <Cells entries={found} />
+          ) : (
+            <p className="inset ix-none">
+              Try what it shows, such as "tests" or "timeline".{" "}
+              <button type="button" className="pane-link" onClick={() => setQuery("")}>
+                Clear the search
+              </button>
+            </p>
+          )}
         </section>
-      ))}
-    </div>
+      ) : (
+        <>
+          <section className="wrap ix-first" aria-labelledby="ix-first-title">
+            <h2 id="ix-first-title" className="inset">
+              Start with these eight. <span>They show the range.</span>
+            </h2>
+            <Cells entries={OPENING} opening />
+          </section>
+          <div className="ix-all">
+            <div className="wrap docs-cols">
+              {list}
+              <div className="docs-main">
+                {FAMILIES.map((f) => (
+                  <section key={f.name} className="ix-family" data-family={f.name} aria-labelledby={familyId(f.name)}>
+                    <h2 id={familyId(f.name)} tabIndex={-1}>
+                      {f.name}. <span>{FAMILY_LINES[f.name]}</span>
+                    </h2>
+                    {f.name === REACT_FAMILY ? <p className="ix-note">An agent imports them in an <code className="mono">```iris-react</code> block, which runs in a sandboxed frame.</p> : null}
+                    <Cells entries={f.entries} />
+                  </section>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -273,7 +419,7 @@ function Index({ family }: { family: string | null }) {
 
 function PropsTable({ entry }: { entry: Entry }) {
   return (
-    <div className="props">
+    <div className="frame props">
       <table>
         <thead>
           <tr>
@@ -310,7 +456,11 @@ function Detail({ entry }: { entry: Entry }) {
   const at = ENTRIES.indexOf(entry);
   const prev = ENTRIES[at - 1] ?? null;
   const next = ENTRIES[at + 1] ?? null;
-  const [tab, setTab] = useState<"preview" | "code">("preview");
+  // Its neighbors in the family, the ones after it first.
+  const family = FAMILIES.find((f) => f.name === entry.family)?.entries ?? [];
+  const mine = family.indexOf(entry);
+  const more = [...family.slice(mine + 1), ...family.slice(0, mine)].slice(0, 3);
+  const required = entry.props.filter((p) => p.required).map((p) => p.name);
   const [width, setWidth] = useState<"full" | "phone">("full");
   const [run, setRun] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -325,10 +475,10 @@ function Detail({ entry }: { entry: Entry }) {
         <p className="doc-crumb">
           <a href="#/components">Components</a>
           <span aria-hidden="true">/</span>
-          <a href={`#/components/family-${encodeURIComponent(entry.family)}`}>{entry.family}</a>
+          <a href={familyLink(entry.family)}>{entry.family}</a>
         </p>
         <h1>{entry.name}</h1>
-        <p className="doc-lead">{entry.summary}</p>
+        <p className="hero-lead">{entry.summary}</p>
         {entry.aliases.length ? (
           <p className="doc-aka">
             Also answers to
@@ -341,68 +491,79 @@ function Detail({ entry }: { entry: Entry }) {
         ) : null}
       </header>
 
-      <Tabs value={tab} onValueChange={(v) => swap(() => setTab(v === "code" ? "code" : "preview"))} className="doc-frame">
-        <div className="doc-bar">
-          <TabsList aria-label={`${entry.name} views`}>
-            <TabsTrigger value="preview">Preview</TabsTrigger>
-            <TabsTrigger value="code">Code</TabsTrigger>
-          </TabsList>
-          <div className="doc-tools">
-            {tab === "preview" ? (
-              <>
-                <ToggleGroup className="doc-width" value={[width]} onValueChange={(v) => v[0] && setWidth(v[0] === "phone" ? "phone" : "full")} aria-label="Preview width">
-                  <ToggleGroupItem value="full" aria-label="Full width" title="Full width">
-                    <Monitor size={14} aria-hidden="true" />
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="phone" aria-label="Phone width" title="Phone width">
-                    <Smartphone size={14} aria-hidden="true" />
-                  </ToggleGroupItem>
-                </ToggleGroup>
-                <button type="button" className="btn btn-ghost btn-icon" onClick={() => swap(() => setRun((n) => n + 1))} aria-label="Reset the example" title="Reset">
-                  <RotateCcw size={14} aria-hidden="true" />
-                </button>
-              </>
-            ) : null}
-            <button type="button" className="btn btn-ghost btn-icon" onClick={() => void copyText(entry.example, "Code copied.").then(setCopied)} aria-label="Copy the code" title="Copy the code">
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      <div className="frame doc-frame">
+        <div className="pane-bar">
+          <span>What bb draws</span>
+          <span className="pane-bar-end doc-tools">
+            <ToggleGroup className="doc-width" value={[width]} onValueChange={(v) => v[0] && setWidth(v[0] === "phone" ? "phone" : "full")} aria-label="Preview width">
+              <ToggleGroupItem value="full" aria-label="Full width" title="Full width">
+                <Monitor size={14} aria-hidden="true" />
+              </ToggleGroupItem>
+              <ToggleGroupItem value="phone" aria-label="Phone width" title="Phone width">
+                <Smartphone size={14} aria-hidden="true" />
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <button type="button" className="btn btn-ghost btn-icon" onClick={() => swap(() => setRun((n) => n + 1))} aria-label="Reset the example" title="Reset">
+              <RotateCcw size={14} aria-hidden="true" />
             </button>
-            {entry.kind === "iris" ? (
-              <a className="btn doc-open" href={playLink(entry.example)}>
-                <span>
-                  <span className="doc-open-lead">Open in the </span>playground
-                </span>
-                <ArrowUpRight size={13} aria-hidden="true" />
-              </a>
-            ) : null}
-          </div>
+          </span>
         </div>
-        <TabsContent value="preview" className="doc-stage docs-stage" data-iris-stage={entry.id}>
+        <div className="doc-stage docs-stage" data-iris-stage={entry.id}>
           <div key={run} className="doc-stage-inner" data-width={width}>
             <Example entry={entry} />
           </div>
-        </TabsContent>
-        <TabsContent value="code" className="doc-code" tabIndex={0}>
-          <CodeView source={entry.example} />
-        </TabsContent>
-      </Tabs>
+        </div>
+        <div className="doc-source">
+          <div className="pane-bar">
+            <span className="mono">{entry.kind === "react" ? "```iris-react" : "```iris"}</span>
+            <span className="pane-bar-end">
+              <button type="button" className="pane-link" onClick={() => void copyText(entry.example, "Code copied.").then(setCopied)}>
+                {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                Copy
+              </button>
+              {entry.kind === "iris" ? (
+                <a className="pane-link" href={playLink(entry.example)}>
+                  <span>
+                    <span className="doc-open-lead">Open in the </span>
+                    <span className="doc-open-word">playground</span>
+                  </span>
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+              ) : null}
+            </span>
+          </div>
+          <div className="doc-code" tabIndex={0} role="region" aria-label={`${entry.name}, the code`}>
+            <CodeView source={entry.example} />
+          </div>
+        </div>
+      </div>
 
       {entry.props.length ? (
         <section aria-labelledby="doc-props">
           <h2 id="doc-props">
-            Props <span>{entry.props.length}</span>
+            {entry.props.length} {entry.props.length === 1 ? "prop" : "props"}. <span>{required.length ? `${inList(required)} ${required.length === 1 ? "is" : "are"} required.` : entry.props.length === 1 ? "It is optional." : "All of them are optional."}</span>
           </h2>
           <PropsTable entry={entry} />
         </section>
       ) : null}
 
-      <nav className="doc-pager" aria-label="Previous and next component">
+      {more.length ? (
+        <section aria-labelledby="doc-more">
+          <h2 id="doc-more">
+            More in {entry.family}. <span>{FAMILY_LINES[entry.family]}</span>
+          </h2>
+          <Cells entries={more} />
+        </section>
+      ) : null}
+
+      <nav className="frame doc-pager" aria-label="Previous and next component">
         {prev ? (
           <a href={`#/components/${prev.id}`} rel="prev">
             <span>
               <ArrowLeft size={13} aria-hidden="true" />
               Previous
             </span>
-            <b className="mono">{prev.name}</b>
+            <b>{prev.name}</b>
           </a>
         ) : (
           <span />
@@ -413,7 +574,7 @@ function Detail({ entry }: { entry: Entry }) {
               Next
               <ArrowRight size={13} aria-hidden="true" />
             </span>
-            <b className="mono">{next.name}</b>
+            <b>{next.name}</b>
           </a>
         ) : (
           <span />
@@ -458,7 +619,7 @@ function Missing({ name }: { name: string }) {
         <a href="#/components">Components</a>
       </p>
       <h1>Nothing here is named "{name.slice(0, 60)}"</h1>
-      <p className="doc-lead">This link doesn't match a page or a component. It may have been renamed, or the link may be cut short.</p>
+      <p className="hero-lead">This link doesn't match a page or a component. It may have been renamed, or the link may be cut short.</p>
       {near.length ? (
         <>
           <h2>Close matches</h2>
@@ -466,7 +627,7 @@ function Missing({ name }: { name: string }) {
             {near.map((e) => (
               <li key={e.id}>
                 <a href={`#/components/${e.id}`}>
-                  <b className="mono">{e.name}</b>
+                  <b>{e.name}</b>
                   <span>{firstSentence(e.summary)}</span>
                 </a>
               </li>
@@ -500,33 +661,48 @@ export default function Docs({ name }: { name: string }) {
   const family = /^family-/i.test(name) ? (FAMILIES.find((f) => slug(f.name) === slug(name.slice(7)))?.name ?? null) : null;
   const entry = name && !family ? findEntry(name) : null;
   const missing = Boolean(name) && !family && !entry;
-  const search = useRef<HTMLInputElement | null>(null);
+  const field = useRef<HTMLInputElement | null>(null);
   const [menu, setMenu] = useState(false);
   const closeMenu = useCallback(() => setMenu(false), []);
-  // The list is a sheet only while the sidebar is hidden: up to the max-width of that rule in site/styles/docs.css.
+  // The list is a sheet only while the column is hidden: up to the max-width of that rule in site/styles/docs.css.
   useCloseAbove(menu, 860, closeMenu);
   // "/" puts the cursor in the search field, from anywhere on the page.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || keepKey(e)) return;
       e.preventDefault();
-      if (search.current?.offsetParent) search.current.focus();
+      if (field.current?.offsetParent) field.current.focus();
       else setMenu(true);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
+  // A link to the address already on screen changes nothing in the browser, but the person asked to go there:
+  // the index drops its search and opens at the place again.
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest("a[href^='#/components']") : null;
+      if (link && link.getAttribute("href") === location.hash) setAgain((n) => n + 1);
+    };
+    addEventListener("click", onClick);
+    return () => removeEventListener("click", onClick);
+  }, []);
+  const index = !entry && !missing;
+  const list = (
+    <aside className="docs-side">
+      <FamilyList current={entry} index={index} spy={index} fieldRef={index ? undefined : field} find={!index} />
+    </aside>
+  );
   return (
     <div className="docs">
-      <aside className="docs-side">
-        <Sidebar current={entry} index={!entry && !missing} searchRef={search} />
-      </aside>
       <div className="docs-sub">
         <button type="button" className="btn" onClick={() => setMenu(true)} aria-haspopup="dialog">
           <Menu size={14} aria-hidden="true" />
           Browse
         </button>
-        <span className="mono">{entry ? entry.name : missing ? "Not found" : "All components"}</span>
+        <span>{entry ? entry.name : missing ? "Not found" : "All components"}</span>
       </div>
       <Dialog open={menu} onOpenChange={setMenu}>
         <DialogContent className="ui-sheet docs-sheet" overlayClassName="s:hidden">
@@ -538,12 +714,18 @@ export default function Docs({ name }: { name: string }) {
               <X size={18} aria-hidden="true" />
             </DialogClose>
           </div>
-          <Sidebar current={entry} index={!entry && !missing} onGo={closeMenu} />
+          <FamilyList current={entry} index={index} family={family} onGo={closeMenu} find />
         </DialogContent>
       </Dialog>
-      <div className="docs-main">
-        <div className="docs-col">{missing ? <Missing name={name} /> : entry ? <Detail key={entry.id} entry={entry} /> : <Index family={family} />}</div>
-      </div>
+      {index ? (
+        <Index family={family} again={again} list={list} fieldRef={field} />
+      ) : (
+        <div className="wrap docs-cols docs-page">
+          {list}
+          <div className="docs-main">{entry ? <Detail key={entry.id} entry={entry} /> : <Missing name={name} />}</div>
+        </div>
+      )}
+      <Footer strip={`#/play?strip=${encode(STRIP_SAMPLE)}`} />
     </div>
   );
 }
