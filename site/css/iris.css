@@ -260,6 +260,7 @@
   :where([data-bb-plugin-scope-iris]) .h-\[320px\], :where([data-bb-plugin-scope-iris]).h-\[320px\] { height: 320px; }
   :where([data-bb-plugin-scope-iris]) .h-\[calc\(50\%\+3px\)\], :where([data-bb-plugin-scope-iris]).h-\[calc\(50\%\+3px\)\] { height: calc(50% + 3px); }
   :where([data-bb-plugin-scope-iris]) .h-auto, :where([data-bb-plugin-scope-iris]).h-auto { height: auto; }
+  :where([data-bb-plugin-scope-iris]) .h-fit, :where([data-bb-plugin-scope-iris]).h-fit { height: fit-content; }
   :where([data-bb-plugin-scope-iris]) .h-full, :where([data-bb-plugin-scope-iris]).h-full { height: 100%; }
   :where([data-bb-plugin-scope-iris]) .h-max, :where([data-bb-plugin-scope-iris]).h-max { height: max-content; }
   :where([data-bb-plugin-scope-iris]) .h-px, :where([data-bb-plugin-scope-iris]).h-px { height: 1px; }
@@ -280,6 +281,8 @@
   :where([data-bb-plugin-scope-iris]) .max-h-full, :where([data-bb-plugin-scope-iris]).max-h-full { max-height: 100%; }
   :where([data-bb-plugin-scope-iris]) .min-h-0, :where([data-bb-plugin-scope-iris]).min-h-0 { min-height: calc(var(--spacing) * 0); }
   :where([data-bb-plugin-scope-iris]) .min-h-5, :where([data-bb-plugin-scope-iris]).min-h-5 { min-height: calc(var(--spacing) * 5); }
+  :where([data-bb-plugin-scope-iris]) .min-h-7, :where([data-bb-plugin-scope-iris]).min-h-7 { min-height: calc(var(--spacing) * 7); }
+  :where([data-bb-plugin-scope-iris]) .min-h-8, :where([data-bb-plugin-scope-iris]).min-h-8 { min-height: calc(var(--spacing) * 8); }
   :where([data-bb-plugin-scope-iris]) .min-h-9, :where([data-bb-plugin-scope-iris]).min-h-9 { min-height: calc(var(--spacing) * 9); }
   :where([data-bb-plugin-scope-iris]) .min-h-14, :where([data-bb-plugin-scope-iris]).min-h-14 { min-height: calc(var(--spacing) * 14); }
   :where([data-bb-plugin-scope-iris]) .min-h-20, :where([data-bb-plugin-scope-iris]).min-h-20 { min-height: calc(var(--spacing) * 20); }
@@ -559,6 +562,7 @@
   :where([data-bb-plugin-scope-iris]) .rounded-\[10px\], :where([data-bb-plugin-scope-iris]).rounded-\[10px\] { border-radius: 10px; }
   :where([data-bb-plugin-scope-iris]) .rounded-\[12px\], :where([data-bb-plugin-scope-iris]).rounded-\[12px\] { border-radius: 12px; }
   :where([data-bb-plugin-scope-iris]) .rounded-\[14px\], :where([data-bb-plugin-scope-iris]).rounded-\[14px\] { border-radius: 14px; }
+  :where([data-bb-plugin-scope-iris]) .rounded-\[16px\], :where([data-bb-plugin-scope-iris]).rounded-\[16px\] { border-radius: 16px; }
   :where([data-bb-plugin-scope-iris]) .rounded-full, :where([data-bb-plugin-scope-iris]).rounded-full { border-radius: 3.40282e+38px; }
   :where([data-bb-plugin-scope-iris]) .rounded-lg, :where([data-bb-plugin-scope-iris]).rounded-lg { border-radius: var(--radius); }
   :where([data-bb-plugin-scope-iris]) .rounded-md, :where([data-bb-plugin-scope-iris]).rounded-md { border-radius: calc(var(--radius) - 2px); }

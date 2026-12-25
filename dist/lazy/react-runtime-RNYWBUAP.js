@@ -69,9 +69,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ir-tip{position:absolute;top:0;pointer-events:none;z-index:2;min-width:96px;border-radius:8px;background:var(--popover,var(--card));box-shadow:0 0 0 1px var(--border),0 8px 24px -12px rgb(0 0 0/.5);padding:6px 8px;font-size:12px;font-variant-numeric:tabular-nums}
 .ir-tip div{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .ir-tip b{margin-left:auto;padding-left:12px;font-weight:600}
-.ir-btn{display:inline-flex;width:fit-content;flex-shrink:0;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border:0;border-radius:999px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;box-shadow:inset 0 0 0 1px var(--border);transition:opacity .15s,background-color .15s}
+.ir-btn{display:inline-flex;width:fit-content;flex-shrink:0;align-items:center;justify-content:center;gap:6px;height:fit-content;min-height:32px;padding:6px 14px;border:0;border-radius:16px;font-size:13px;font-weight:500;line-height:1.25;text-align:center;cursor:pointer;background:transparent;box-shadow:inset 0 0 0 1px var(--border);transition:opacity .15s,background-color .15s}
 .ir-btn:hover{background:color-mix(in oklab,var(--foreground) 7%,transparent)}
-.ir-btn[data-size=sm]{height:28px;padding:0 12px;font-size:12.5px}
+.ir-btn[data-size=sm]{min-height:28px;padding:4px 12px;font-size:12.5px}
 .ir-btn[data-variant=primary]{background:var(--foreground);color:var(--background);box-shadow:none}
 .ir-btn[data-variant=destructive]{background:var(--destructive);color:var(--destructive-foreground,#fff);box-shadow:none}
 .ir-btn[data-variant=primary]:hover,.ir-btn[data-variant=destructive]:hover{opacity:.9}

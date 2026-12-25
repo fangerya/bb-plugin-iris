@@ -94,7 +94,7 @@ export function SubmitView({ props, text }: ViewProps) {
         disabled={!live}
         title={live ? undefined : "Sends the answer when this card is an iris_ask picker"}
         onClick={() => env.submit?.(props.value !== undefined ? props.value : env.runtime.answers())}
-        className={cn("iris-hit inline-flex h-fit min-h-8 w-fit shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-center text-[13px] leading-tight font-medium disabled:opacity-50", props.variant === "secondary" ? "ring-1 ring-border hover:bg-state-hover" : "bg-foreground text-background hover:opacity-90")}
+        className={cn("iris-hit inline-flex h-fit min-h-8 w-fit shrink-0 items-center gap-1.5 rounded-[16px] px-4 py-1.5 text-center text-[13px] leading-tight font-medium disabled:opacity-50", props.variant === "secondary" ? "ring-1 ring-border hover:bg-state-hover" : "bg-foreground text-background hover:opacity-90")}
       >
         {label}
         <Glyph name="arrow-up" size={14} />
