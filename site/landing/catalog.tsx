@@ -7,6 +7,7 @@ import type { Entry } from "../docs/entries";
 import { Live, useNear } from "../live";
 import { rovingKeys } from "../roving";
 import { playLink } from "../share";
+import { swap } from "../swap";
 
 type Docs = { find: (id: string) => Entry | null; first: (text: string) => string };
 
@@ -56,8 +57,14 @@ export function Catalog({ count }: { count: number }) {
   const name = names[Math.min(at, names.length - 1)];
   const entry = docs?.find(name) ?? null;
   const pick = (k: number) => {
-    setFamily(k);
-    setAt(0);
+    if (k === family) return;
+    swap(() => {
+      setFamily(k);
+      setAt(0);
+    });
+  };
+  const show = (k: number) => {
+    if (k !== at) swap(() => setAt(k));
   };
   const [stage, clipped] = useClipped<HTMLDivElement>();
   // On a phone the families are one scrolling row: the picked one is brought into it, without moving the page.
@@ -89,9 +96,9 @@ export function Catalog({ count }: { count: number }) {
             ))}
           </div>
           <div className="cat-body">
-            <div className="cat-list" role="tablist" aria-label={`${families[family][0]} components`} aria-orientation="vertical" onKeyDown={rovingKeys(at, names.length, setAt)}>
+            <div className="cat-list" role="tablist" aria-label={`${families[family][0]} components`} aria-orientation="vertical" onKeyDown={rovingKeys(at, names.length, show)}>
               {names.map((n, k) => (
-                <button key={n} type="button" role="tab" id={`cat-tab-${n}`} aria-selected={k === at} aria-controls="cat-panel" tabIndex={k === at ? 0 : -1} className="cat-item" onClick={() => setAt(k)}>
+                <button key={n} type="button" role="tab" id={`cat-tab-${n}`} aria-selected={k === at} aria-controls="cat-panel" tabIndex={k === at ? 0 : -1} className="cat-item" onClick={() => show(k)}>
                   <span className="mono">{n}</span>
                   <span className="cat-item-sum">{docs ? docs.first(docs.find(n)?.summary ?? "") : ""}</span>
                 </button>
@@ -115,7 +122,7 @@ export function Catalog({ count }: { count: number }) {
               </div>
               <div ref={stage} className="cat-stage" data-clipped={clipped ? "" : undefined}>
                 {entry ? (
-                  <Live key={entry.id} source={entry.example} className="cat-live" />
+                  <Live key={entry.id} source={entry.example} eager className="cat-live" />
                 ) : (
                   <div className="card-wait" style={{ height: 240 }} aria-hidden="true" />
                 )}

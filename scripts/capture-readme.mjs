@@ -157,7 +157,8 @@ async function stage(scale, width = 1100, height = 900) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: "dark", reducedMotion: "no-preference", locale: "en-US", timezoneId: "America/New_York" });
   const page = await ctx.newPage();
   const flying = new Set();
-  page.on("request", (r) => flying.add(r));
+  // A paused video keeps its request open; the video itself says when it has a picture (settle).
+  page.on("request", (r) => !r.url().endsWith(".mp4") && flying.add(r));
   page.on("requestfinished", (r) => flying.delete(r));
   page.on("requestfailed", (r) => flying.delete(r));
   page.on("pageerror", (e) => problems.push(`page error: ${String(e).slice(0, 200)}`));
@@ -165,6 +166,8 @@ async function stage(scale, width = 1100, height = 900) {
     const line = `${r.status()} ${r.url().replace(base, "/")}`;
     if (r.status() >= 400 && !problems.includes(line)) problems.push(line);
   });
+  // The player examples name the published videos (site/clips.ts); this checkout's are shot.
+  await page.route("https://vburojevic.github.io/bb-plugin-iris/samples/**", (r) => r.fulfill({ path: site(new URL(r.request().url()).pathname.replace("/bb-plugin-iris/", "")), headers: { "access-control-allow-origin": "*" } }));
   await page.goto(base, { waitUntil: "load" });
   await page.waitForSelector("html[data-stage=ready]");
   /** Waits until the scene has stopped changing: nothing loading, no placeholder left, fonts in. */
@@ -173,7 +176,7 @@ async function stage(scale, width = 1100, height = 900) {
     let quiet = 0;
     let why = "";
     for (let t = 0; t < 80 && quiet < 3; t++) {
-      const waiting = flying.size > 0 ? `loading ${[...flying].map((r) => r.url().slice(0, 90)).join(", ")}` : await page.evaluate(() => (document.querySelector("#shot .iris-shimmer, #shot [aria-busy=true]") ? "a placeholder is still up" : [...document.querySelectorAll("#shot img")].some((i) => !i.complete) ? "an image is still loading" : ""));
+      const waiting = flying.size > 0 ? `loading ${[...flying].map((r) => r.url().slice(0, 90)).join(", ")}` : await page.evaluate(() => (document.querySelector("#shot .iris-shimmer, #shot [aria-busy=true]") ? "a placeholder is still up" : [...document.querySelectorAll("#shot img")].some((i) => !i.complete) ? "an image is still loading" : [...document.querySelectorAll("#shot video")].some((v) => v.readyState < 2) ? "a video has no picture yet" : ""));
       quiet = waiting ? 0 : quiet + 1;
       why = waiting || why;
       await page.waitForTimeout(100);
@@ -251,42 +254,74 @@ if (only.has("how")) {
     const how = await s.page.evaluate(() => window.__stage.how);
     /** [png, how long it stays on screen in ms] */
     const frames = [];
+    let ticks = 0;
     let n = 0;
-    const frame = async (ms) => frames.push([await s.png(join(work, `how-${shade}-${String(n++).padStart(3, "0")}.png`), "#shot"), ms]);
-    const at = async (shown, words, wait = 110) => {
-      await s.page.evaluate((x) => window.__stage.show({ kind: "how", ...x }), { shown, words });
-      await s.page.waitForTimeout(wait);
+    // 60 frames a second on a clock of its own: each picture steps every running transition by one frame, so the
+    // motion is even however long a picture takes. A frame that looks like the last one only lengthens it.
+    await s.page.evaluate(() => {
+      document.documentElement.dataset.motion = "";
+      const born = new WeakMap();
+      window.__step = async (now) => {
+        // What was just changed is drawn first, so the transitions it starts are found here.
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+        for (const a of document.getAnimations()) {
+          if (!(a.timeline instanceof DocumentTimeline)) continue; // driven by scrolling, not by time
+          if (!born.has(a)) {
+            a.pause();
+            born.set(a, now);
+          }
+          const end = Number(a.effect?.getComputedTiming().endTime ?? 0);
+          if (now - born.get(a) >= end) a.finish();
+          else a.currentTime = now - born.get(a);
+        }
+      };
+    });
+    const ms = (tick) => Math.round((tick * 1000) / 60);
+    const frame = async (lasts = 1) => {
+      await s.page.evaluate((now) => window.__step(now), (ticks * 1000) / 60);
+      const file = await s.png(join(work, `how-${shade}-${String(n++).padStart(4, "0")}.png`), "#shot");
+      const length = ms(ticks + lasts) - ms(ticks);
+      ticks += lasts;
+      if (frames.length && readFileSync(file).equals(readFileSync(frames.at(-1)[0]))) frames.at(-1)[1] += length;
+      else frames.push([file, length]);
     };
+    /** Lets what just changed finish moving, then holds the picture. */
+    const rest = async (seconds) => {
+      for (let k = 0; k < 24; k++) await frame();
+      await frame(Math.round(seconds * 60) - 24);
+    };
+    const at = (shown, words) => s.page.evaluate((x) => window.__stage.show({ kind: "how", ...x }), { shown, words });
     // The question is there; the reply's words arrive, then the block, a few characters at a time.
     await s.show({ kind: "how", shown: how.first, words: 0 }, 300);
-    await frame(700);
-    for (let w = 2; w < how.words; w += 2) {
-      await at(how.first, w, 40);
-      await frame(60);
+    await rest(0.7);
+    for (let w = 1; w <= how.words; w++) {
+      await at(how.first, w);
+      await frame();
+      await frame();
     }
-    await at(how.first, how.words, 40);
-    await frame(260);
-    for (let c = how.first + 18; c < how.length; c += 18) {
+    await rest(0.5);
+    for (let c = how.first + 4; c < how.length; c += 4) {
       await at(c, how.words);
-      await frame(70);
+      await s.page.waitForTimeout(30);
+      await frame();
     }
-    await s.show({ kind: "how", shown: null, words: null }, 400);
-    await frame(900);
+    await s.show({ kind: "how", shown: null, words: null }, 0);
+    await rest(1);
     // The still, for a reader who asked for less motion: the card as it is first drawn, as the block above it reads.
     const still = frames.at(-1)[0];
     // A pointer drags the slider up, then picks the other plan. Real pointer events; the arrow is drawn on the stage.
     const shot = await s.page.locator("#shot").boundingBox();
     const point = (x, y, down) => s.page.evaluate((p) => window.__stage.pointer(p), { x: x - shot.x, y: y - shot.y, down });
-    const glide = async (a, b, steps, ms, down = false) => {
+    const glide = async (a, b, seconds, down = false) => {
+      const steps = Math.round(seconds * 60);
       for (let k = 1; k <= steps; k++) {
         const t = k / steps;
-        const e = 1 - (1 - t) ** 3;
+        const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
         const x = a.x + (b.x - a.x) * e;
         const y = a.y + (b.y - a.y) * e;
         await s.page.mouse.move(x, y);
         await point(x, y, down);
-        await s.page.waitForTimeout(90);
-        await frame(ms);
+        await frame();
       }
     };
     const slider = s.page.locator("#shot [role=slider], #shot input[type=range]").first();
@@ -301,47 +336,43 @@ if (only.has("how")) {
     const enter = { x: startAt.x + 150, y: startAt.y + 120 };
     await s.page.mouse.move(enter.x, enter.y);
     await point(enter.x, enter.y);
-    await frame(60);
-    await glide(enter, startAt, 6, 50);
+    await frame();
+    await glide(enter, startAt, 0.6);
     await s.page.mouse.down();
     await point(startAt.x, startAt.y, true);
-    await frame(160);
-    await glide(startAt, endAt, 10, 60, true);
+    for (let k = 0; k < 9; k++) await frame();
+    await glide(startAt, endAt, 1.2, true);
     await s.page.mouse.up();
     await point(endAt.x, endAt.y);
-    await s.page.waitForTimeout(150);
-    await frame(1000);
+    await rest(1);
     const basic = await s.page.locator("#shot").getByText("Basic", { exact: true }).first().boundingBox();
     const basicAt = { x: basic.x + basic.width / 2, y: basic.y + basic.height / 2 };
-    await glide(endAt, basicAt, 6, 50);
+    await glide(endAt, basicAt, 0.6);
     await s.page.mouse.down();
     await point(basicAt.x, basicAt.y, true);
-    await frame(110);
+    for (let k = 0; k < 7; k++) await frame();
     await s.page.mouse.up();
     await point(basicAt.x, basicAt.y);
-    await s.page.waitForTimeout(200);
-    await frame(700);
+    await rest(0.8);
     const leave = { x: basicAt.x + 70, y: basicAt.y + 150 };
-    await glide(basicAt, leave, 4, 50);
+    await glide(basicAt, leave, 0.4);
     await s.page.evaluate(() => window.__stage.pointer(null));
-    await s.page.waitForTimeout(80);
-    await frame(2700);
+    await rest(2.7);
     await s.close();
     // The loop opens on its last picture, the finished card, so a viewer that shows only the first frame shows a card.
     const reel = [[frames.at(-1)[0], 500], ...frames];
     const file = join(out, `how-${shade}.webp`);
-    // A frame stores only the pixels that changed, so the soft halo a lossy picture has around its text would stay
-    // on the empty window that follows the finished card. Those first two pictures are stored exactly.
-    const exact = (k) => (k === 0 ? ["-lossless"] : k === 2 ? ["-lossy"] : []);
-    execFileSync("img2webp", ["-loop", "0", "-min_size", "-q", "82", "-m", "4", ...reel.flatMap(([png, ms], k) => [...exact(k), "-d", String(ms), png]), "-o", file]);
+    // Every frame is exact: no soft halo around the text, and a frame stores only the pixels that changed.
+    // -q is effort here, not quality; more of it took minutes and saved nothing.
+    execFileSync("img2webp", ["-loop", "0", "-lossless", "-q", "50", "-m", "4", ...reel.flatMap(([png, lasts]) => ["-d", String(lasts), png]), "-o", file]);
     made.push(file);
     webp(still, join(out, `how-still-${shade}.webp`), { q: 88 });
     // --frames <folder> keeps the frames as PNG, to look at one by one.
     if (arg("frames")) {
       mkdirSync(arg("frames"), { recursive: true });
-      frames.forEach(([png], k) => copyFileSync(png, join(arg("frames"), `how-${shade}-${String(k).padStart(3, "0")}.png`)));
+      frames.forEach(([png], k) => copyFileSync(png, join(arg("frames"), `how-${shade}-${String(k).padStart(4, "0")}.png`)));
     }
-    console.log(`how-${shade}: ${reel.length} frames, ${(reel.reduce((t, f) => t + f[1], 0) / 1000).toFixed(1)} s`);
+    console.log(`how-${shade}: ${reel.length} frames, ${(reel.reduce((t, f) => t + f[1], 0) / 1000).toFixed(1)} s, ${(statSync(file).size / 1e6).toFixed(2)} MB`);
   }
 }
 

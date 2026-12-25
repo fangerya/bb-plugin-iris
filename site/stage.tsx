@@ -1,17 +1,14 @@
 // stage.html: one set of cards on a bare page, framed by the front page's themes section. A page
 // has one theme, so showing the same cards in any theme takes a document of their own. The theme
-// arrives in the address (?theme=) and then by message from the page that frames it.
+// arrives in the address (?theme=) and then from the page that frames it, which calls irisTheme.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { THEMED_CHART, themed } from "./landing/fragments";
 import { Renderer } from "./renderer";
-import { applyTheme, isTheme } from "./themes";
+import type { StageWindow } from "./landing/themes";
+import { applyTheme } from "./themes";
 
-addEventListener("message", (e) => {
-  if (e.origin !== location.origin) return;
-  const name = (e.data as { irisTheme?: unknown } | null)?.irisTheme;
-  if (typeof name === "string" && isTheme(name)) applyTheme(name);
-});
+(window as StageWindow).irisTheme = applyTheme;
 
 function Stage() {
   const stage = useRef<HTMLElement | null>(null);

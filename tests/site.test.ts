@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { encode, MAX_LINK_SOURCE } from "../shared/playground";
 import { INSTALL } from "../site/share";
@@ -8,8 +8,9 @@ import { KIT } from "../core/react-kit";
 import { check } from "../core/check";
 import { ENTRIES, FAMILIES, OPENING, findEntry, firstSentence as opening, matches } from "../site/docs/entries";
 import { GALLERY, PHONE_TABLE, PORTABLE, STRIP_REPLY, THEMED_CHART, themed } from "../site/landing/fragments";
-import { followSurface, parseRoute, routeTitle, shareLink, SITE_TITLE, stepIndex, surfaceId } from "../site/route";
+import { followSurface, parseRoute, placeOf, routeTitle, shareLink, SITE_TITLE, stepIndex, surfaceId } from "../site/route";
 import { drawnThrough, lineAt, NO_PREVIEW, previewStep, type Preview, type PreviewEvent } from "../site/preview";
+import { CLIPS, withClips } from "../site/clips";
 import { arrive, parseSaved, recall, remember, withKey } from "../site/scroll-memory";
 import { defaultTheme, isTheme, LANDING_THEME } from "../site/themes";
 
@@ -32,6 +33,16 @@ describe("site routes", () => {
     expect(parseRoute("#/play")).toEqual({ page: "play", shared: null, badLink: false });
     expect(parseRoute(`#/play?c=${encode("<Badge>ok</Badge>")}`)).toEqual({ page: "play", shared: "<Badge>ok</Badge>", badLink: false });
     expect(parseRoute("#/PLAY?c=%%%")).toEqual({ page: "play", shared: null, badLink: true });
+  });
+
+  it("draws a new page only for another page or component", () => {
+    expect(placeOf("")).toBe(placeOf("#/"));
+    expect(placeOf("#/components")).toBe("components");
+    // A family is an anchor on the index, and a shared link opens in the playground already there.
+    expect(placeOf("#/components/family-charts")).toBe("components");
+    expect(placeOf(`#/play?c=${encode("<Badge>ok</Badge>")}`)).toBe(placeOf("#/play"));
+    expect(placeOf("#/components/Chart")).toBe("components/Chart");
+    expect(placeOf("#/components/Chart")).not.toBe(placeOf("#/components/Rank"));
   });
 
   it("names every page in the tab title", () => {
@@ -261,6 +272,13 @@ describe("site themes", () => {
     expect(isTheme("Ayu Light")).toBe(true);
     expect(isTheme("System")).toBe(false);
   });
+
+  it("paints a first visit in the theme the app then picks", () => {
+    // The script in <head> runs before the app: any other theme there flashes on the first visit.
+    const build = readFileSync("scripts/build-site.mjs", "utf8");
+    expect(/hasOwnProperty\.call\(themes, name\)\) name = "([^"]+)"/.exec(build)?.[1]).toBe(defaultTheme());
+    expect(build).not.toContain("prefers-color-scheme");
+  });
 });
 
 describe("site share links", () => {
@@ -324,5 +342,33 @@ describe("README atlas captions", () => {
     expect(firstSentence(grid)).toBe(grid.slice(0, grid.indexOf(" More.")));
     const long = `${"word ".repeat(32)}first part; second part.`;
     expect(firstSentence(long)).toBe(`${"word ".repeat(32)}first part.`);
+  });
+});
+
+describe("site map sample", () => {
+  it("has a file for every tile it answers with, and no spare ones", () => {
+    const listed = /MAP_TILES = new Set<string>\(\[([^\]]+)\]/.exec(readFileSync("site/sdk-shim.tsx", "utf8"))?.[1] ?? "";
+    const tiles = [...listed.matchAll(/"([\d-]+)"/g)].map((m) => `${m[1]}.png`);
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(readdirSync("site/samples/map").filter((f) => !f.startsWith(".")).sort()).toEqual(tiles.sort());
+  });
+});
+
+describe("site sample videos", () => {
+  const examples = CATALOG.map((c) => c.example).filter((e) => e.includes(".mp4"));
+
+  it("plays a file of the site for every video the examples name", () => {
+    expect(readdirSync("site/samples/clips").filter((f) => !f.startsWith(".")).sort()).toEqual([...CLIPS].sort());
+    expect(examples.length).toBeGreaterThan(0);
+    for (const e of examples) {
+      const played = withClips(e, "https://site.test/clips/");
+      expect(played).not.toContain("$BB_THREAD_STORAGE");
+      expect(check(played).ok).toBe(check(e).ok);
+    }
+  });
+
+  it("leaves other files alone", () => {
+    const other = `<VideoPlayer src="$BB_THREAD_STORAGE/mine.mp4" />`;
+    expect(withClips(other, "https://site.test/clips/")).toBe(other);
   });
 });

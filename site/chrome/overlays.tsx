@@ -12,20 +12,12 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, use
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { InstallCommand } from "./install";
 import { GitHubMark, Mark } from "./mark";
+import { Swatch } from "./swatch";
 
-function Swatch({ theme }: { theme: ThemeName }) {
-  const [surface, accent] = THEMES[theme].swatch;
-  return (
-    <span className="ui-swatch" style={{ background: surface }} aria-hidden="true">
-      <i style={{ background: accent }} />
-    </span>
-  );
-}
-
-/** The theme of the components and playground pages, as a menu in the nav. */
+/** The theme of the components and playground pages, as a menu in the nav. It is drawn when its button is first used, so it starts open. */
 export function ThemeMenu({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName) => void }) {
   return (
-    <DropdownMenu>
+    <DropdownMenu defaultOpen>
       <DropdownMenuTrigger className="btn btn-ghost btn-icon" aria-label={`Theme: ${theme}`}>
         <Swatch theme={theme} />
       </DropdownMenuTrigger>

@@ -29,7 +29,6 @@
 .nav-search .kbd { border-radius: 999px; padding: 0 7px; }
 /* Hover stacks two fills under the key hint, so it takes the button's hover color to keep 4.5:1. */
 .nav-search:hover .kbd { color: inherit; }
-.nav-theme-slot { display: inline-block; width: 32px; height: 32px; }
 .nav .nav-menu { display: none; }
 @media (max-width: 900px) {
   .nav-links { display: none; }

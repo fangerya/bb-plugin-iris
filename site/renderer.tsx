@@ -1,10 +1,13 @@
 // The real card renderer, in its own chunk: the page's markup paints first, and cards draw as
 // soon as this arrives. Everything a card needs on the site comes with it.
+import { useMemo } from "react";
 import { IrisBlock } from "../ui/block";
+import { withClips } from "./clips";
 import type { CardProps } from "./live";
 
 export function Renderer({ source, streaming = false, bare }: CardProps) {
-  return <IrisBlock source={source} streaming={streaming} threadId={null} mode="gallery" stateKey={null} bare={bare} />;
+  const played = useMemo(() => withClips(source), [source]);
+  return <IrisBlock source={played} streaming={streaming} threadId={null} mode="gallery" stateKey={null} bare={bare} />;
 }
 
 // Iris's own sample feed (plugin:iris/example), answered here as the plugin's server would.

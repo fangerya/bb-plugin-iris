@@ -16,6 +16,24 @@
 .iris-site-markdown a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .iris-site-markdown strong { font-weight: 600; }
 
+/* The menu of a block with no card frame floats over the block's top right corner, on top of whatever is there (a
+   Rank's "Drag to reorder"). Everything in it but "Copy as image" is on the page already, so the site leaves it out. */
+[data-iris-root] > [data-iris-snapshot-skip]:has(> .iris-tools) { display: none; }
+
+/* A live card's breathing edge fades out before the corners instead of stopping short of them. */
+[data-iris-root] .iris-edge { -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+
+/* A theme change: every color lands at once (site/themes.ts). */
+[data-switching] *, [data-switching] *::before, [data-switching] *::after { transition: none !important; }
+
+/* A change behind a still (site/swap.ts): the old page lies over the new one while it settles, then is gone in one cut.
+   No fade: two pages shown through each other read as a smear, and dark to light passes through gray. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+::view-transition-group(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(root) { z-index: 1; animation: site-still 0.09s linear; }
+@keyframes site-still { from, to { opacity: 1; } }
+
 /* Layout classes the playground uses that bb's compiled CSS doesn't carry. */
 .bottom-5 { bottom: 1.25rem; }
 .p-5 { padding: 1.25rem; }

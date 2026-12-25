@@ -6,7 +6,7 @@ import DOMPurify from "dompurify";
 import { Marked, type Tokens } from "marked";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseDataFile } from "../core/data";
-import { sampleUrl } from "../ui/chunks";
+import { CLIPS } from "./clips";
 import { toast } from "./toast";
 
 // ---------- toast ----------
@@ -65,7 +65,8 @@ function fixtureUrl(path: string): string | null {
   const p = path.replace(/^\$BB_THREAD_STORAGE\/+/, "").replace(/^\/+/, "");
   const name = p.split("/").pop() ?? "";
   if (OPEN_FIXTURES.has(name)) return new URL(`samples/open/${name}`, location.href).href;
-  if (/\.(mp4|mov)$/i.test(name)) return sampleUrl("clip");
+  // Any other name plays the onboarding clip, so markup someone edits still shows a video.
+  if (/\.(mp4|mov)$/i.test(name)) return new URL(`samples/clips/${CLIPS.includes(name) ? name : "onboarding.mp4"}`, location.href).href;
   if (/\.(png|jpe?g|webp|gif)$/i.test(name)) return new URL(`samples/strip/${p.split("/").map(encodeURIComponent).join("/")}`, location.href).href;
   return null;
 }
@@ -79,6 +80,13 @@ async function fixtureText(path: string): Promise<string | null> {
 
 const ONLY_IN_BB = "This reads a thread's live data inside bb; the playground shows sample data where it can.";
 
+/** OpenStreetMap tiles the site carries, for the Map example's own view at each width (z-x-y). The page asks no map server, and the map credits its contributors. */
+const MAP_TILES = new Set<string>([
+  "12-654-1582", "12-654-1583", "12-655-1582", "12-655-1583",
+  "13-1308-3165", "13-1308-3166", "13-1309-3165", "13-1309-3166", "13-1310-3165", "13-1310-3166", "13-1311-3165", "13-1311-3166",
+  "14-2618-6330", "14-2618-6331", "14-2619-6330", "14-2619-6331", "14-2620-6330", "14-2620-6331", "14-2621-6330", "14-2621-6331",
+]);
+
 async function call(name: string, input: Record<string, unknown>): Promise<unknown> {
   switch (name) {
     case "bb_data": {
@@ -87,7 +95,7 @@ async function call(name: string, input: Record<string, unknown>): Promise<unkno
       return key in SAMPLE_BB ? { ok: true, value: SAMPLE_BB[key] } : { ok: false, error: ONLY_IN_BB };
     }
     case "web_status":
-      // On: PhotoSearch answers with a bundled Wikimedia photo; maps show their list of places.
+      // On: PhotoSearch answers with a bundled Wikimedia photo, and the Map example with bundled tiles.
       return { enabled: true };
     case "state_get":
       return { state: null };
@@ -108,6 +116,13 @@ async function call(name: string, input: Record<string, unknown>): Promise<unkno
       const text = await fixtureText(p);
       if (text !== null) return input.raw === true ? { ok: true, value: text } : parseDataFile(p, text);
       return { ok: false, error: "files load inside a bb thread" };
+    }
+    case "geocode":
+      // The Map example's place by name; any other name reads as not found.
+      return { ok: true, results: (input.queries as string[]).map((q) => (q.startsWith("coit tower") ? { lat: 37.8024, lng: -122.4058, label: "Coit Tower, San Francisco" } : null)) };
+    case "map_tile": {
+      const tile = `${input.z}-${input.x}-${input.y}`;
+      return MAP_TILES.has(tile) ? { ok: true, dataUrl: await sampleDataUrl(`samples/map/${tile}.png`) } : { ok: false, error: ONLY_IN_BB };
     }
     case "photo_search":
       return { ok: true, photo: await (await fetch(new URL("samples/photo.json", location.href))).json() };

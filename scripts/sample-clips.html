@@ -1,0 +1,186 @@
+<!doctype html>
+<!-- The sample videos of the website's player components, drawn as a function of time.
+     scripts/record-samples.mjs opens this page, calls draw(scene, seconds) once per frame and shoots it. -->
+<html lang="en">
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: Inter; src: url("/font.woff2") format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body { font: 500 15px/22px Inter, system-ui, sans-serif; color: #f2f3f5; background: #0b0c0e; -webkit-font-smoothing: antialiased; }
+  .scene { position: absolute; inset: 0; overflow: hidden; }
+  .abs { position: absolute; }
+  .muted { color: #8b9099; }
+  .btn { display: grid; place-items: center; height: 46px; border-radius: 14px; font-weight: 600; color: #0b0c0e; background: #f2f3f5; }
+  .tap { position: absolute; z-index: 40; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgb(140 145 156 / 0.42); box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5), 0 0 0 2.5px rgb(0 0 0 / 0.18); pointer-events: none; }
+
+  /* onboarding: a phone on a quiet ground */
+  #onboarding { background: radial-gradient(70% 90% at 50% 40%, #1b1d22, #0b0c0e 75%); }
+  .phone { position: absolute; left: 480px; top: 24px; width: 320px; height: 672px; padding: 9px; border-radius: 50px; background: #050506; box-shadow: 0 0 0 1.5px #3a3d44, 0 40px 90px rgb(0 0 0 / 0.55); }
+  .screen { position: relative; width: 302px; height: 654px; overflow: hidden; border-radius: 42px; background: #121317; }
+  .bar { position: absolute; z-index: 30; inset: 14px 26px auto; display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+  .island { position: absolute; z-index: 31; left: 108px; top: 11px; width: 86px; height: 25px; border-radius: 13px; background: #050506; }
+  .page { position: absolute; inset: 0; padding: 0 24px; background: #121317; }
+  .page h1 { font-size: 27px; line-height: 33px; font-weight: 640; letter-spacing: -0.02em; }
+  .field { height: 48px; padding: 12px 14px; border-radius: 13px; font-size: 15px; background: #1b1d22; }
+  .keys { position: absolute; z-index: 10; left: 0; right: 0; top: 654px; height: 262px; padding: 9px 5px; background: #24262c; }
+  .keys div { display: flex; justify-content: center; gap: 5px; margin-bottom: 9px; }
+  .keys b { display: grid; place-items: center; width: 24.3px; height: 41px; border-radius: 6px; font-size: 17px; font-weight: 450; background: #4a4d55; }
+  .keys b.wide { width: 146px; font-size: 14px; }
+  .keys b.side { width: 66px; font-size: 14px; background: #34373e; }
+  .step { position: absolute; left: 24px; right: 24px; height: 62px; padding: 11px 14px 0 50px; border-radius: 15px; background: #1b1d22; font-size: 14.5px; line-height: 20px; }
+  .step small { display: block; font-size: 12.5px; line-height: 18px; font-weight: 450; color: #8b9099; }
+  .step i { position: absolute; left: 15px; top: 20px; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.75px #4a4d55; }
+  .step svg { position: absolute; left: 15px; top: 20px; }
+
+  /* before and after: one app screen, close up */
+  #before, #after { background: #101114; }
+  .rows { position: absolute; left: 72px; right: 72px; top: 148px; }
+  .row { display: flex; align-items: center; gap: 20px; height: 84px; border-bottom: 1px solid #23252b; font-size: 24px; }
+  .row u { width: 14px; height: 14px; border-radius: 50%; }
+  .row span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .sheet { position: absolute; z-index: 5; left: 40px; right: 40px; top: 720px; height: 380px; padding: 34px 40px; border-radius: 32px 32px 0 0; background: #1c1e23; box-shadow: 0 -1px 0 #34373e, 0 -30px 80px rgb(0 0 0 / 0.5); }
+  .sheet .opt { display: flex; align-items: center; height: 74px; padding: 0 22px; border-radius: 16px; font-size: 24px; }
+  .dim { position: absolute; z-index: 4; inset: 0; background: #000; }
+</style>
+<body>
+  <div class="scene" id="onboarding">
+    <div class="phone"><div class="screen">
+      <div class="bar"><span>9:41</span><span>5G</span></div><div class="island"></div>
+      <div class="page" id="p1">
+        <svg class="abs" id="logo" style="left:107px;top:172px" width="88" height="88" viewBox="0 0 88 88"><rect width="88" height="88" rx="24" fill="#9a9ff9"/><path d="M26 60 44 26l18 34M33 48h22" fill="none" stroke="#0b0c0e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h1 class="abs" id="w1" style="left:24px;right:24px;top:300px;text-align:center">Welcome to Acme</h1>
+        <p class="abs muted" id="w2" style="left:34px;right:34px;top:344px;text-align:center">Every release, every check and every rollout in one place.</p>
+        <div class="btn abs" id="go" style="left:24px;right:24px;top:570px">Get started</div>
+      </div>
+      <div class="page" id="p2">
+        <h1 class="abs" style="left:24px;top:92px">Sign in</h1>
+        <p class="abs muted" style="left:24px;right:24px;top:132px">We email you a link. No password.</p>
+        <div class="field abs" id="field" style="left:24px;right:24px;top:196px"><span id="typed"></span><span id="caret" style="display:inline-block;width:2px;height:19px;margin-bottom:-4px;background:#9a9ff9"></span></div>
+        <div class="btn abs" id="next" style="left:24px;right:24px;top:570px">Continue</div>
+        <div class="keys" id="keys"></div>
+      </div>
+      <div class="page" id="p3">
+        <h1 class="abs" style="left:24px;top:76px">Good morning, Maya</h1>
+        <svg class="abs" style="left:81px;top:134px" width="140" height="140" viewBox="0 0 140 140"><circle cx="70" cy="70" r="59" fill="none" stroke="#23252b" stroke-width="11"/><circle id="ring" cx="70" cy="70" r="59" fill="none" stroke="#9a9ff9" stroke-width="11" stroke-linecap="round" pathLength="100" transform="rotate(-90 70 70)"/></svg>
+        <div class="abs" id="pct" style="left:81px;top:178px;width:140px;text-align:center;font-size:31px;line-height:38px;font-weight:640;letter-spacing:-0.02em;font-variant-numeric:tabular-nums"></div>
+        <div class="abs muted" style="left:81px;top:213px;width:140px;text-align:center;font-size:12.5px">rolled out</div>
+        <div id="steps"></div>
+      </div>
+      <div class="tap" id="tap1"></div>
+    </div></div>
+  </div>
+
+  <div class="scene" id="before"></div>
+  <div class="scene" id="after"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const out = (x) => 1 - (1 - clamp(x)) ** 4;
+  const inOut = (x) => ((x = clamp(x)), x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+  /** 0 to 1 between two moments. */
+  const over = (t, from, to, ease = out) => ease((t - from) / (to - from));
+  /** The finger: it lands, presses and lifts around each moment in at: [seconds, x, y]. */
+  const finger = (el, t, at) => {
+    const hit = at.find(([s]) => t > s - 0.28 && t < s + 0.3);
+    el.style.opacity = hit ? Math.min(over(t, hit[0] - 0.28, hit[0] - 0.08), 1 - over(t, hit[0] + 0.08, hit[0] + 0.3)) : 0;
+    if (!hit) return;
+    el.style.left = `${hit[1]}px`;
+    el.style.top = `${hit[2]}px`;
+    el.style.transform = `scale(${1.35 - 0.35 * over(t, hit[0] - 0.28, hit[0]) + 0.25 * over(t, hit[0] + 0.05, hit[0] + 0.3)})`;
+  };
+  const press = (el, t, s) => (el.style.transform = `scale(${1 - 0.035 * (over(t, s - 0.06, s) - over(t, s + 0.06, s + 0.28))})`);
+
+  $("keys").innerHTML = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => `<div>${[...r].map((c) => `<b>${c}</b>`).join("")}</div>`).join("") + `<div><b class="side">123</b><b class="wide">space</b><b class="side" id="done">done</b></div>`;
+  const STEPS = [["Release 2.4 is built", "Finished 2 minutes ago"], ["All 486 tests passed", "Last run, 9:38"], ["Rollout paused at 72%", "Waiting for your go-ahead"], ["Two reviews to read", "From Sam and Priya"]];
+  $("steps").innerHTML = STEPS.map(([a, b], k) => `<div class="step" id="s${k}" style="top:${302 + k * 72}px"><i></i><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="11" fill="#4cc38a"/><path d="M6.5 11.4 9.7 14.5 15.5 8" pathLength="1" stroke-dasharray="1" fill="none" stroke="#0b0c0e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>${a}<small>${b}</small></div>`).join("");
+
+  /** 12 seconds: Welcome (0), Sign in (4), First run (8). Its two flaws are the ones the example's notes point at. */
+  function onboarding(t) {
+    const rise = (el, from, by = 14) => { const k = over(t, from, from + 0.7); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * by}px)`; };
+    press($("go"), t, 3.45);
+    // The logo fades in late.
+    const logo = over(t, 2.2, 3, inOut);
+    $("logo").style.opacity = logo;
+    $("logo").style.transform = `scale(${0.92 + 0.08 * logo})`;
+    const a = over(t, 3.62, 4.15);
+    const b = over(t, 7.62, 8.15);
+    $("p1").style.transform = `translateX(${-90 * a}px)`;
+    $("p1").style.filter = `brightness(${1 - 0.5 * a})`;
+    $("p2").style.transform = `translateX(${302 * (1 - a) - 90 * b}px)`;
+    $("p2").style.filter = `brightness(${1 - 0.5 * b})`;
+    $("p3").style.transform = `translateX(${302 * (1 - b)}px)`;
+    // The keyboard covers the button.
+    const up = over(t, 4.75, 5.15) - over(t, 6.95, 7.3);
+    $("keys").style.transform = `translateY(${-262 * up}px)`;
+    const word = "maya@acme.dev";
+    const n = Math.floor(clamp((t - 5.2) / 1.35) * word.length);
+    $("typed").textContent = t < 4.7 ? "" : word.slice(0, n);
+    $("typed").style.color = "";
+    const focus = t > 4.65 && t < 7;
+    $("caret").style.opacity = focus && (n && n < word.length ? 1 : (t * 1.9) % 1 < 0.55) ? 1 : 0;
+    $("field").style.boxShadow = `inset 0 0 0 1.5px ${focus ? "#9a9ff9" : "#2b2e35"}`;
+    $("next").style.opacity = 0.45 + 0.55 * over(t, 6.4, 6.65);
+    press($("next"), t, 7.48);
+    const fill = over(t, 8.25, 10, inOut) * 72;
+    $("ring").setAttribute("stroke-dasharray", `${fill} 100`);
+    $("ring").style.opacity = fill > 0.4 ? 1 : 0;
+    $("pct").textContent = `${Math.round(fill)}%`;
+    STEPS.forEach((_, k) => {
+      const el = $(`s${k}`);
+      rise(el, 8.3 + k * 0.13, 22);
+      const done = k < 2 ? over(t, 9.5 + k * 0.45, 9.8 + k * 0.45) : 0;
+      const badge = el.querySelector("svg");
+      badge.style.opacity = done;
+      badge.style.transform = `scale(${0.6 + 0.4 * done})`;
+      badge.querySelector("path").style.strokeDashoffset = 1 - over(t, 9.65 + k * 0.45, 10 + k * 0.45);
+    });
+    finger($("tap1"), t, [[3.45, 151, 593], [4.6, 120, 220], [6.88, 258, 612], [7.48, 151, 593]]);
+  }
+
+  const ROWS = [["#4cc38a", "Checkout API", "515 ms", 1], ["#4cc38a", "Search", "212 ms", 1], ["#e9a23b", "Image resizer", "1,480 ms", 0], ["#4cc38a", "Sessions", "96 ms", 1], ["#e5484d", "Export worker", "2,910 ms", 0], ["#4cc38a", "Webhooks", "188 ms", 1]];
+  const OPTS = ["All services", "Slow services", "Failing services"];
+  for (const id of ["before", "after"]) {
+    $(id).innerHTML = `<div class="abs" style="left:72px;top:56px;font-size:42px;line-height:52px;font-weight:640;letter-spacing:-0.02em">Services</div>
+      <div class="abs btn f" style="right:72px;top:56px;width:150px;height:56px;border-radius:18px;font-size:23px;color:#f2f3f5;background:#24262c">Filter</div>
+      <div class="rows">${ROWS.map(([c, n, v]) => `<div class="row"><u style="background:${c}"></u><span>${n}</span><span class="muted">${v}</span></div>`).join("")}</div>
+      <div class="dim"></div>
+      <div class="sheet"><div style="font-size:28px;font-weight:640;margin:0 0 22px 22px">Show</div>${OPTS.map((o) => `<div class="opt">${o}</div>`).join("")}</div><div class="tap" style="width:76px;height:76px;margin:-38px 0 0 -38px"></div>`;
+  }
+  /** 6 seconds: a filter sheet opens and one filter is picked. after starts 0.4 s later, which the example's offset lines up. */
+  function filter(id, t) {
+    const el = $(id);
+    const late = id === "before";
+    const s = late ? t : t - 0.4;
+    const q = (c) => el.querySelector(c);
+    // main opens the sheet late and moves it at one speed; the branch opens it under the finger.
+    const open = late ? over(s, 1.5, 2, (x) => clamp(x)) : over(s, 0.72, 1.2);
+    const shut = late ? over(s, 3.7, 4.2, (x) => clamp(x)) : over(s, 3.22, 3.62);
+    const up = open - shut;
+    q(".sheet").style.transform = `translateY(${-380 * up}px)`;
+    q(".sheet").style.visibility = up > 0 ? "" : "hidden";
+    q(".dim").style.opacity = 0.5 * up;
+    press(q(".f"), s, 0.7);
+    const pick = over(s, 3.02, 3.2);
+    el.querySelectorAll(".opt").forEach((o, k) => (o.style.background = `rgb(255 255 255 / ${0.09 * (k === 0 ? 1 - pick : k === 1 ? pick : 0)})`));
+    const cut = late ? over(s, 4.2, 4.7) : over(s, 3.3, 3.8);
+    el.querySelectorAll(".row").forEach((r, k) => {
+      if (!ROWS[k][3]) return;
+      r.style.opacity = 1 - cut;
+      r.style.height = `${84 * (1 - cut)}px`;
+      r.style.borderBottomWidth = cut > 0.98 ? 0 : "1px";
+      r.style.overflow = "hidden";
+    });
+    finger(q(".tap"), s, [[0.7, 1133, 84], [3.02, 300, 522]]);
+  }
+
+  window.SCENES = { onboarding: 12, before: 6, after: 6 };
+  window.draw = (scene, t) => {
+    for (const s of document.querySelectorAll(".scene")) s.style.display = s.id === scene ? "" : "none";
+    if (scene === "onboarding") onboarding(t);
+    else filter(scene, t);
+  };
+</script>
+</body>
+</html>

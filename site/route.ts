@@ -59,6 +59,12 @@ export function parseRoute(hash: string): Route {
   }
 }
 
+/** What an address draws: a page, or one component's page. A shared link or a family's anchor only moves within one. */
+export function placeOf(hash: string): string {
+  const r = parseRoute(hash);
+  return r.page === "components" && r.name && !/^family-/i.test(r.name) ? `components/${r.name}` : r.page;
+}
+
 /** The tab title for a route, so history and bookmarks name the page. */
 export function routeTitle(route: Route): string {
   if (route.page === "home") return SITE_TITLE;

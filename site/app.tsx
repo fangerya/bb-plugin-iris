@@ -3,17 +3,31 @@
 // HTML at build time (site/prerender.tsx); the components browser and the playground load on
 // their own, and so does the card renderer.
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { Extra } from "./chrome/extra";
 import { Nav } from "./chrome/nav";
 import { Landing } from "./landing";
 import { CardRenderer, type CardProps } from "./live";
-import { parseRoute, routeTitle } from "./route";
+import { parseRoute, placeOf, routeTitle } from "./route";
 import { settleScroll } from "./scroll-memory";
 import { store } from "./share";
+import { swap } from "./swap";
 import { LANDING_THEME, applyTheme, defaultTheme, isTheme, type ThemeName } from "./themes";
 import { Toasts } from "./toast";
 
-const Playground = lazy(() => import("./play"));
-const Docs = lazy(() => import("./docs"));
+/** A page's code, and whether it is here. Once it is, the page draws in the same step as the address changes. */
+function page<P>(load: () => Promise<{ default: ComponentType<P> }>) {
+  let module: { default: ComponentType<P> } | null = null;
+  const get = () => load().then((m) => (module = m));
+  // React takes a thenable that answers at once as loaded, so a page that is here never shows the fallback.
+  const View = lazy(() => (module ? ({ then: (done: (m: typeof module) => void) => done(module) } as unknown as ReturnType<typeof load>) : get()));
+  return { View, get, here: () => module !== null };
+}
+const play = page(() => import("./play"));
+const docs = page(() => import("./docs"));
+const Playground = play.View;
+const Docs = docs.View;
+/** The code a route's page needs beyond this bundle. */
+const codeFor = (hash: string) => ({ home: null, play, components: docs })[parseRoute(hash).page];
 const loadOverlays = () => import("./chrome/overlays");
 const Overlays = lazy(() => loadOverlays().then((m) => ({ default: m.Overlays })));
 
@@ -40,10 +54,53 @@ class PageLoad extends Component<{ page: string; children: ReactNode }, { failed
   }
 }
 
-const onHash = (fn: () => void) => {
-  addEventListener("hashchange", fn);
-  return () => removeEventListener("hashchange", fn);
+/** The address the page on screen was drawn for. It follows the browser's once the next page can draw. */
+let shown = typeof location === "undefined" ? "" : location.hash;
+/** How long the page on screen stays while the next one's code loads; after that the loading state shows. */
+const WAIT_MS = 1200;
+
+const onHash = (draw: () => void) => {
+  const go = () => {
+    const next = location.hash;
+    const show = () => {
+      // A newer address took over while this one's code loaded.
+      if (location.hash !== next || shown === next) return;
+      const moved = placeOf(shown) !== placeOf(next);
+      const change = () => {
+        // The change runs a frame later, so the address can move on in between. That one draws itself.
+        if (location.hash !== next) return;
+        shown = next;
+        draw();
+      };
+      if (moved) swap(change);
+      else change();
+    };
+    const code = codeFor(next);
+    if (!code || code.here()) return show();
+    // A page whose code doesn't arrive still opens: it offers the reload (PageLoad).
+    void Promise.race([code.get().catch(() => {}), new Promise((done) => setTimeout(done, WAIT_MS))]).then(show);
+  };
+  // Reaching for a link fetches its page, so the click finds it ready.
+  const reach = (e: Event) => {
+    const to = e.target instanceof Element ? e.target.closest('a[href^="#/"]')?.getAttribute("href") : null;
+    if (to) void codeFor(to)?.get().catch(() => {});
+  };
+  addEventListener("hashchange", go);
+  addEventListener("pointerover", reach);
+  addEventListener("pointerdown", reach);
+  addEventListener("focusin", reach);
+  // A link followed on the prerendered page, before this was listening.
+  queueMicrotask(go);
+  return () => {
+    removeEventListener("hashchange", go);
+    removeEventListener("pointerover", reach);
+    removeEventListener("pointerdown", reach);
+    removeEventListener("focusin", reach);
+  };
 };
+
+/** A layout effect in the browser; on the server, where the front page is rendered to HTML, there is no layout. */
+const useAfterDraw = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** The saved theme for the tools; the front page is always the site's own dark one. */
 function useTheme(home: boolean): [ThemeName, (t: ThemeName) => void] {
@@ -53,9 +110,10 @@ function useTheme(home: boolean): [ThemeName, (t: ThemeName) => void] {
     return isTheme(name) ? name : defaultTheme();
   });
   const active = home ? LANDING_THEME : saved;
-  useEffect(() => applyTheme(active), [active]);
+  // Before the paint, so the page and its theme change in the same frame.
+  useAfterDraw(() => applyTheme(active), [active]);
   const set = useCallback((t: ThemeName) => {
-    setSaved(t);
+    swap(() => setSaved(t));
     store.set("local", "iris-site-theme", t);
   }, []);
   return [saved, set];
@@ -66,7 +124,14 @@ function useRenderer(): ComponentType<CardProps> | null {
   const [renderer, setRenderer] = useState<ComponentType<CardProps> | null>(null);
   useEffect(() => {
     let alive = true;
-    void import("./renderer").then((m) => alive && setRenderer(() => m.Renderer));
+    const code = codeFor(shown);
+    void Promise.all([import("./renderer"), code?.get().catch(() => {})]).then(([m]) => {
+      if (!alive) return;
+      const draw = () => setRenderer(() => m.Renderer);
+      // On a tool page the card arrives settled. The front page's cards stream in, and its entrance shouldn't pause.
+      if (code) swap(draw);
+      else draw();
+    });
     return () => {
       alive = false;
     };
@@ -76,13 +141,10 @@ function useRenderer(): ComponentType<CardProps> | null {
 
 export type Overlay = "palette" | "menu" | null;
 
-/** A layout effect in the browser; on the server, where the front page is rendered to HTML, there is no layout. */
-const useAfterDraw = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
 export function App({ initialHash = "" }: { initialHash?: string }) {
   const hash = useSyncExternalStore(
     onHash,
-    () => location.hash,
+    () => shown,
     () => initialHash,
   );
   const route = parseRoute(hash);
@@ -98,7 +160,7 @@ export function App({ initialHash = "" }: { initialHash?: string }) {
   useEffect(() => {
     if (overlaysWanted) return;
     if (home && window.matchMedia("(hover: hover)").matches) {
-      const warm = () => void loadOverlays();
+      const warm = () => void loadOverlays().catch(() => {});
       const onKey = (e: KeyboardEvent) => {
         if (e.key === "Meta" || e.key === "Control") warm();
       };
@@ -115,12 +177,16 @@ export function App({ initialHash = "" }: { initialHash?: string }) {
       };
     }
     const idle = window.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 1500));
-    const id = idle(() => void loadOverlays().then(() => setOverlaysWanted(true)), { timeout: 4000 });
+    const id = idle(() => void loadOverlays().then(() => setOverlaysWanted(true), () => {}), { timeout: 4000 });
     return () => (window.cancelIdleCallback ?? clearTimeout)(id as number);
   }, [home, overlaysWanted]);
   const open = useCallback((o: Overlay) => {
     if (o) setOverlaysWanted(true);
     setOverlay(o);
+  }, []);
+  const dropOverlays = useCallback(() => {
+    setOverlaysWanted(false);
+    setOverlay(null);
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -161,7 +227,7 @@ export function App({ initialHash = "" }: { initialHash?: string }) {
         <button type="button" className="site-skip" onClick={() => document.getElementById("site-main")?.focus()}>
           Skip to content
         </button>
-        <Nav page={route.page} theme={theme} setTheme={setTheme} open={open} overlays={overlaysWanted} />
+        <Nav page={route.page} theme={theme} setTheme={setTheme} open={open} />
         <main id="site-main" tabIndex={-1} className="site-main">
           {home ? (
             <Landing />
@@ -173,9 +239,11 @@ export function App({ initialHash = "" }: { initialHash?: string }) {
         </main>
         <Toasts />
         {overlaysWanted ? (
-          <Suspense fallback={null}>
-            <Overlays overlay={overlay} setOverlay={setOverlay} page={route.page} theme={theme} setTheme={setTheme} />
-          </Suspense>
+          <Extra fallback={null} onFail={dropOverlays}>
+            <Suspense fallback={null}>
+              <Overlays overlay={overlay} setOverlay={setOverlay} page={route.page} theme={theme} setTheme={setTheme} />
+            </Suspense>
+          </Extra>
         ) : null}
       </div>
     </CardRenderer>

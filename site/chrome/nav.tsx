@@ -1,11 +1,13 @@
 // The bar across the top of every page: the mark, the three places to go, search and install.
 import { Menu, Search } from "lucide-react";
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import type { Overlay } from "../app";
 import type { Route } from "../route";
 import { REPO, copyInstall } from "../share";
 import type { ThemeName } from "../themes";
+import { Extra } from "./extra";
 import { GitHubMark, Mark } from "./mark";
+import { Swatch } from "./swatch";
 
 const ThemeMenu = lazy(() => import("./overlays").then((m) => ({ default: m.ThemeMenu })));
 
@@ -14,8 +16,20 @@ export const PAGES = [
   { label: "Playground", to: "#/play", page: "play" },
 ] as const;
 
-export function Nav({ page, theme, setTheme, open, overlays }: { page: Route["page"]; theme: ThemeName; setTheme: (t: ThemeName) => void; open: (o: Overlay) => void; overlays: boolean }) {
+export function Nav({ page, theme, setTheme, open }: { page: Route["page"]; theme: ThemeName; setTheme: (t: ThemeName) => void; open: (o: Overlay) => void }) {
   const home = page === "home";
+  // The theme button is in place from the first paint and stays the same element, so it keeps the focus. The menu
+  // takes its place when it is asked for.
+  const [asked, setAsked] = useState(false);
+  // The front page has no theme button, so the next page with one starts with its menu closed.
+  useEffect(() => {
+    if (home) setAsked(false);
+  }, [home]);
+  const themeButton = (
+    <button type="button" className="btn btn-ghost btn-icon" aria-label={`Theme: ${theme}`} aria-haspopup="menu" aria-expanded={false} onClick={() => setAsked(true)} onKeyDown={(e) => (e.key === "ArrowDown" || e.key === "ArrowUp") && (e.preventDefault(), setAsked(true))}>
+      <Swatch theme={theme} />
+    </button>
+  );
   return (
     <header className="nav" data-wide={home ? undefined : ""}>
       <div className={home ? "wrap nav-row" : "nav-row nav-row-wide"}>
@@ -38,12 +52,14 @@ export function Nav({ page, theme, setTheme, open, overlays }: { page: Route["pa
             <span>Search</span>
             <kbd className="kbd">⌘K</kbd>
           </button>
-          {home ? null : overlays ? (
-            <Suspense fallback={<span className="nav-theme-slot" />}>
-              <ThemeMenu theme={theme} setTheme={setTheme} />
-            </Suspense>
+          {home ? null : asked ? (
+            <Extra fallback={themeButton} onFail={() => setAsked(false)}>
+              <Suspense fallback={themeButton}>
+                <ThemeMenu theme={theme} setTheme={setTheme} />
+              </Suspense>
+            </Extra>
           ) : (
-            <span className="nav-theme-slot" />
+            themeButton
           )}
           {home ? null : (
             <a href={REPO} className="btn btn-ghost btn-icon nav-github" aria-label="Iris on GitHub">

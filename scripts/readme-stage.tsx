@@ -6,6 +6,7 @@
 import { CATALOG } from "@checkout/core/catalog";
 import { IrisBlock } from "@checkout/ui/block";
 import { MARK_PATH } from "@checkout/ui/brand-mark";
+import { withClips } from "@checkout/site/clips";
 import { ArrowUp, ChevronsUpDown, GitBranch, SquarePen } from "lucide";
 import { useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -55,7 +56,7 @@ function Icon({ node, size = 14 }: { node: unknown; size?: number }) {
 }
 
 function Card({ source, streaming = false, bare }: { source: string; streaming?: boolean; bare?: boolean }) {
-  return <IrisBlock source={source} streaming={streaming} threadId={null} mode="gallery" stateKey={null} bare={bare} />;
+  return <IrisBlock source={withClips(source)} streaming={streaming} threadId={null} mode="gallery" stateKey={null} bare={bare} />;
 }
 
 function Dot({ state }: { state: SideThread["state"] }) {

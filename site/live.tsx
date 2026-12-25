@@ -50,11 +50,18 @@ export function useOnScreen<T extends Element>(): [React.RefObject<T | null>, bo
   return [ref, on];
 }
 
+/** False until the page is live: the built HTML has no cards in it, and the first browser render has to match it. */
+let awake = false;
+
 export function Live({ source, streaming = false, bare, eager, className, style, children }: CardProps & { eager?: boolean; className?: string; style?: CSSProperties; children?: ReactNode }) {
   const Card = useContext(Renderer);
   const [ref, near] = useNear<HTMLDivElement>();
-  const [live, setLive] = useState(false);
-  useEffect(() => setLive(true), []);
+  // A stage added later (another example picked) draws at once instead of blinking empty first.
+  const [live, setLive] = useState(awake);
+  useEffect(() => {
+    awake = true;
+    setLive(true);
+  }, []);
   const show = Card !== null && live && (eager || near);
   return (
     <div ref={ref} className={className ? `live ${className}` : "live"} style={style} data-iris-stage="" data-live={show ? "" : undefined}>

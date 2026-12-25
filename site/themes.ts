@@ -35,13 +35,26 @@ export function defaultTheme(): ThemeName {
   return LANDING_THEME;
 }
 
-/** Puts a theme on the page: its CSS, light or dark, and its name for the site's own tokens. */
+/** How long color transitions stay off after a theme change: cards read the new colors a few frames after it. */
+const SETTLE_MS = 200;
+let settling = 0;
+
+/**
+ * Puts a theme on the page: its CSS, light or dark, and its name for the site's own tokens. Buttons and links
+ * fade their colors on hover; left on here, their labels would pass through the new background's own color.
+ */
 export function applyTheme(name: ThemeName) {
   const t = THEMES[name];
   const el = document.getElementById("bb-app-theme");
+  const id = name.toLowerCase().replace(/\s+/g, "-");
+  if (document.documentElement.dataset.siteTheme !== id) {
+    document.documentElement.dataset.switching = "";
+    clearTimeout(settling);
+    settling = window.setTimeout(() => delete document.documentElement.dataset.switching, SETTLE_MS);
+  }
   if (el && el.textContent !== t.css) el.textContent = t.css;
   const root = document.documentElement;
   root.classList.toggle("dark", t.dark);
   root.style.colorScheme = t.dark ? "dark" : "light";
-  root.dataset.siteTheme = name.toLowerCase().replace(/\s+/g, "-");
+  root.dataset.siteTheme = id;
 }

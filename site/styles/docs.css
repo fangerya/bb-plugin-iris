@@ -136,7 +136,9 @@
   .idx-top > li, .idx-top > li:nth-child(-n + 2) { grid-column: auto; }
   .idx-top .idx-art, .idx-top > li:nth-child(-n + 2) .idx-art { height: 220px; padding: 16px; }
   .idx-meta { padding: 10px 12px 12px; }
-  .doc-bar { flex-wrap: wrap; row-gap: 4px; padding-block: 8px; }
+  /* One row on a phone: the link keeps its last word. */
+  .doc-open-lead { display: none; }
+  .doc-open > span { text-transform: capitalize; }
   .doc-width { display: none; }
   .doc-stage { padding: 20px 12px; }
   .doc-code { padding: 16px; }
@@ -150,6 +152,11 @@
   .props td:nth-child(2) { width: auto; margin-top: 2px; }
   .props td:last-child { margin-top: 6px; }
   .doc-pager { margin-top: 48px; }
+}
+@media (max-width: 350px) {
+  /* No room for the word: the arrow stays, and a screen reader still hears the link. */
+  .doc-tools .doc-open { position: relative; width: 28px; margin-left: 0; padding: 0; justify-content: center; }
+  .doc-open > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 .idx-family h2:focus { outline: none; }

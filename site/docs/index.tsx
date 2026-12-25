@@ -2,11 +2,12 @@
 // (every component as a live thumbnail, by family) or one component's page with its live example,
 // its code and every prop. The plugin has its own gallery (ui/gallery.tsx); this one is the site's.
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, Menu, Monitor, RotateCcw, Search, Smartphone, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppFrame } from "../../ui/app-frame";
 import { CodeView } from "../editor";
 import { useCard } from "../live";
 import { copyText, playLink } from "../share";
+import { swap } from "../swap";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, useCloseAbove } from "../ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
@@ -40,10 +41,16 @@ function Sidebar({ current, index, onGo, searchRef }: { current: Entry | null; /
   const q = query.trim();
   const found = useMemo(() => (q ? ENTRIES.filter((e) => matches(e, q)) : []), [q]);
   const active = useRef<HTMLAnchorElement | null>(null);
-  // The list opens with the current page in view.
-  useEffect(() => {
-    active.current?.scrollIntoView({ block: "center" });
-  }, []);
+  // The current page is in view in the list, however it was reached. Only the list scrolls, and only when
+  // the page's own link isn't in it already, so a click in the list doesn't move it.
+  useLayoutEffect(() => {
+    const link = active.current;
+    const list = link?.closest(".docs-nav");
+    if (!link || !list || !current) return;
+    const at = link.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    if (at.top < box.top || at.bottom > box.bottom) list.scrollTop += at.top - box.top - (box.height - at.height) / 2;
+  }, [current]);
   return (
     <>
       <div className="docs-search">
@@ -333,7 +340,7 @@ function Detail({ entry }: { entry: Entry }) {
         ) : null}
       </header>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v === "code" ? "code" : "preview")} className="doc-frame">
+      <Tabs value={tab} onValueChange={(v) => swap(() => setTab(v === "code" ? "code" : "preview"))} className="doc-frame">
         <div className="doc-bar">
           <TabsList aria-label={`${entry.name} views`}>
             <TabsTrigger value="preview">Preview</TabsTrigger>
@@ -350,7 +357,7 @@ function Detail({ entry }: { entry: Entry }) {
                     <Smartphone size={14} aria-hidden="true" />
                   </ToggleGroupItem>
                 </ToggleGroup>
-                <button type="button" className="btn btn-ghost btn-icon" onClick={() => setRun((n) => n + 1)} aria-label="Reset the example" title="Reset">
+                <button type="button" className="btn btn-ghost btn-icon" onClick={() => swap(() => setRun((n) => n + 1))} aria-label="Reset the example" title="Reset">
                   <RotateCcw size={14} aria-hidden="true" />
                 </button>
               </>
@@ -360,7 +367,9 @@ function Detail({ entry }: { entry: Entry }) {
             </button>
             {entry.kind === "iris" ? (
               <a className="btn doc-open" href={playLink(entry.example)}>
-                Open in the playground
+                <span>
+                  <span className="doc-open-lead">Open in the </span>playground
+                </span>
                 <ArrowUpRight size={13} aria-hidden="true" />
               </a>
             ) : null}

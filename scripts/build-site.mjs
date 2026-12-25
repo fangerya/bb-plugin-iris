@@ -66,6 +66,9 @@ const stageJs = entry("site/stage.tsx");
 
 // The plugin's own chunks load at runtime; the .gz and .br copies are for bb's server, not GitHub Pages.
 await cp(join(root, "dist", "lazy"), join(out, "c"), { recursive: true, filter: (src) => !/\.(gz|br)$/.test(src) });
+// Without a thread, a player falls back to the plugin's small test clip; the site plays its own instead.
+const { samples } = JSON.parse(await readFile(join(root, "dist", "lazy", "manifest.json"), "utf8"));
+await cp(join(root, "site", "samples", "clips", "onboarding.mp4"), join(out, "c", samples.clip));
 const css = (name) => readFile(join(root, "site", "css", name), "utf8");
 /** Minified and content-hashed; returns the file name index.html links. */
 async function stylesheet(name, text) {
@@ -95,7 +98,7 @@ await cp(join(root, "docs", "social-preview.png"), join(out, "social-preview.png
 
 // Before first paint: the theme's CSS and light or dark, so a visit never flashes bb's neutral
 // palette before the site's own. The front page is always Iris Dark; the tools take the saved
-// theme, or the site's own by the system's light or dark. Same names and defaults as site/themes.ts.
+// theme, or the site's own dark one on a first visit. Same names and default as site/themes.ts.
 const themeCss = {
   "Iris Dark": [await css("theme-iris-dark.css"), true],
   "Iris Light": [await css("theme-iris-light.css"), false],
@@ -109,7 +112,7 @@ const prePaint = (pick) => `(function () {
   var themes = ${JSON.stringify(themeCss).replace(/</g, "\\u003c")};
   var root = document.documentElement, name = null;
   ${pick}
-  if (!name || !Object.prototype.hasOwnProperty.call(themes, name)) name = matchMedia("(prefers-color-scheme: light)").matches ? "Iris Light" : "Iris Dark";
+  if (!name || !Object.prototype.hasOwnProperty.call(themes, name)) name = "Iris Dark";
   document.getElementById("bb-app-theme").textContent = themes[name][0];
   root.classList.toggle("dark", themes[name][1]);
   root.style.colorScheme = themes[name][1] ? "dark" : "light";
