@@ -122,8 +122,14 @@ export function KeyValueView({ props }: ViewProps) {
   if (isPendingValue(props.items)) return <Shimmer className="h-16" />;
   const rows = pairs(props.items);
   return (
-    // Columns give way in a narrow card: one under 28rem, at most two under 32rem, so a pair never squeezes its value to an ellipsis.
-    <dl className={cn("grid min-w-0 grid-cols-1 gap-x-6", cols === 1 && "max-w-[32rem]", cols >= 2 && "@md/iris:grid-cols-2", cols === 3 && "@lg/iris:grid-cols-3")}>
+    // Labels share a column sized to the longest, up to a cap, and values start beside it. Pairs per row give way in a narrow card: one under 28rem, at most two under 32rem.
+    <dl
+      className={cn(
+        "grid min-w-0 grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-6",
+        cols >= 2 && "@md/iris:grid-cols-[repeat(2,fit-content(20%)_minmax(0,1fr))]",
+        cols === 3 && "@lg/iris:grid-cols-[repeat(3,fit-content(13%)_minmax(0,1fr))]",
+      )}
+    >
       {rows.map((r, k) => (
         <KVRow key={k} {...r} />
       ))}
@@ -134,10 +140,10 @@ export function KeyValueView({ props }: ViewProps) {
 function KVRow({ label, value, tone, format }: { label: string; value: unknown; tone?: unknown; format?: unknown }) {
   const color = useTone(tone);
   return (
-    // A long value wraps under itself, right-aligned, instead of ending in an ellipsis; a long label may take half the row.
-    <div className="flex min-w-0 items-baseline justify-between gap-4 border-b border-border/70 py-1.5 last:border-b-0">
-      <dt className="max-w-[50%] shrink-0 break-words text-[13px] leading-snug text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right text-[13px] leading-snug tabular-nums" style={{ overflowWrap: "anywhere", textWrap: "pretty", ...(color ? { color } : {}) }}>
+    // A long value wraps under itself instead of ending in an ellipsis; a long label or path breaks inside its column.
+    <div className="col-span-2 grid min-w-0 grid-cols-subgrid items-baseline border-b border-border/70 py-1.5 last:border-b-0">
+      <dt className="min-w-0 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
+      <dd className="min-w-0 text-[13px] leading-snug tabular-nums" style={{ overflowWrap: "anywhere", textWrap: "pretty", ...(color ? { color } : {}) }}>
         {isElementValue(value) ? renderElementValue(value) : format ? fmt(value, format) : renderValue(value)}
       </dd>
     </div>
